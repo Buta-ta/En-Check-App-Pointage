@@ -2,11 +2,12 @@
     "name": "En-Check Pointage",
     "short_name": "En-Check",
     "start_url": ".",
-    "display": "standalone",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone", "minimal-ui", "browser"],
     "background_color": "#E5D4C0",
     "theme_color": "#8B6914",
     "description": "Application de pointage et gestion de présence intelligente.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
