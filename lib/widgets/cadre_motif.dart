@@ -20,6 +20,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import '../services/motif_service.dart';
+import 'est_tactile.dart'
+    if (dart.library.html) 'est_tactile_web.dart';
 
 class CadreMotif extends StatelessWidget {
   const CadreMotif({super.key, required this.child});
@@ -38,7 +40,11 @@ class CadreMotif extends StatelessWidget {
         (defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
-    if (!bureauWeb) return child;
+    // Garde-fou tactile (test tablette 3/12) : la détection « plateforme »
+    // seule ne suffit pas — une tablette Chrome/ChromeOS se présente comme
+    // un bureau (plateforme linux) et déclenchait la coque « téléphone posé
+    // sur l'étoffe ». Tout appareil tactile (doigt ou stylet) = tout l'écran.
+    if (!bureauWeb || estAppareilTactile) return child;
 
     return LayoutBuilder(
       builder: (context, constraints) {
