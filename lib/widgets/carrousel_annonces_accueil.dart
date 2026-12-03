@@ -168,12 +168,12 @@ class _CarrouselAnnoncesAccueilState extends State<CarrouselAnnoncesAccueil> {
           ),
         ),
     );
-    // Hauteur libre (aperçu, tests) : le média retombe sur son format
-    // naturel 16:9. Hauteur bornée (scène de l'accueil) : il remplit toute
-    // la zone calculée — l'annonce couvre son écran à toute largeur, sans
-    // bande de lettre.
+    // Contraintes serrées (scène de l'accueil) : le média remplit toute la
+    // zone calculée — l'annonce couvre son écran à toute largeur, sans bande
+    // de lettre. Contraintes libres (aperçu, tests) : il retombe sur son
+    // format naturel 16:9.
     return LayoutBuilder(
-      builder: (context, contraintes) => contraintes.hasBoundedHeight
+      builder: (context, contraintes) => contraintes.isTight
           ? media
           : AspectRatio(aspectRatio: 16 / 9, child: media),
     );
