@@ -141,10 +141,10 @@ class _CarrouselAnnoncesAccueilState extends State<CarrouselAnnoncesAccueil> {
         ? 'Photo d’accueil En-Check'
         : 'Annonce ${_index + 1} sur ${widget.annonces.length}';
 
-    return Semantics(
-        image: true,
-        label: label,
-        child: ClipRect(
+    final media = Semantics(
+      image: true,
+      label: label,
+      child: ClipRect(
           child: ColoredBox(
             color: widget.fondParDefaut,
             child: AnimatedSwitcher(
@@ -167,6 +167,15 @@ class _CarrouselAnnoncesAccueilState extends State<CarrouselAnnoncesAccueil> {
             ),
           ),
         ),
+    );
+    // Hauteur libre (aperçu, tests) : le média retombe sur son format
+    // naturel 16:9. Hauteur bornée (scène de l'accueil) : il remplit toute
+    // la zone calculée — l'annonce couvre son écran à toute largeur, sans
+    // bande de lettre.
+    return LayoutBuilder(
+      builder: (context, contraintes) => contraintes.hasBoundedHeight
+          ? media
+          : AspectRatio(aspectRatio: 16 / 9, child: media),
     );
   }
 }
