@@ -5,8 +5,11 @@ import 'package:video_player/video_player.dart';
 
 import '../services/annonces_accueil_service.dart';
 
-/// Média publicitaire de l'accueil : conserve le cadre 16:9 et ne charge que
-/// l'annonce courante (avec préchargement image facultatif de la suivante).
+/// Média publicitaire de l'accueil : remplit toute la zone de la scène
+/// (recadrage cover) et ne charge que l'annonce courante (avec préchargement
+/// image facultatif de la suivante). Le cadre du média est décidé par la
+/// scène (16:9 borné « clamp 170-300 » côté AccueilMaquette) — plus de
+/// lettre noire : l'annonce couvre sa zone à toute largeur.
 class CarrouselAnnoncesAccueil extends StatefulWidget {
   const CarrouselAnnoncesAccueil({
     super.key,
@@ -138,9 +141,7 @@ class _CarrouselAnnoncesAccueilState extends State<CarrouselAnnoncesAccueil> {
         ? 'Photo d’accueil En-Check'
         : 'Annonce ${_index + 1} sur ${widget.annonces.length}';
 
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Semantics(
+    return Semantics(
         image: true,
         label: label,
         child: ClipRect(
@@ -166,7 +167,6 @@ class _CarrouselAnnoncesAccueilState extends State<CarrouselAnnoncesAccueil> {
             ),
           ),
         ),
-      ),
     );
   }
 }

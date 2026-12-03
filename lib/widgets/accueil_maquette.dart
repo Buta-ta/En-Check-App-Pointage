@@ -8,6 +8,11 @@ import 'package:flutter/material.dart';
 /// respirations absorbent d'abord les variations de hauteur. Les textes et les
 /// commandes gardent leur place ; sur un écran extraordinairement court, un
 /// dernier FittedBox évite toute coupe au lieu d'introduire un défilement.
+///
+/// Grand écran : la composition occupe toute la largeur reçue (décision
+/// « l'interface couvre tout l'écran »). La hauteur du média reste bornée par
+/// le « clamp 170-300 » de la maquette pour que la page garde son « zéro
+/// scroll » en paysage. La référence 412 × 869 ne change pas d'un pixel.
 class AccueilMaquette extends StatelessWidget {
   const AccueilMaquette({
     super.key,
@@ -42,19 +47,13 @@ class AccueilMaquette extends StatelessWidget {
         return Column(
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: SizedBox.expand(
-                    child: LayoutBuilder(
-                      builder: (context, corps) => _construireCorps(
-                        context,
-                        corps.maxWidth,
-                        corps.maxHeight,
-                        texte,
-                      ),
-                    ),
+              child: SizedBox.expand(
+                child: LayoutBuilder(
+                  builder: (context, corps) => _construireCorps(
+                    context,
+                    corps.maxWidth,
+                    corps.maxHeight,
+                    texte,
                   ),
                 ),
               ),
@@ -206,10 +205,20 @@ class _Disposition {
     };
 
     double somme() => h.values.fold(0.0, (a, b) => a + b);
-    // Le média reste en 16:9 ; la frise culturelle de 40 px est séparée dessous.
-    final marge = largeur <= 420 ? 20.0 : 24.0;
+    // Le média vise le 16:9 ; la frise culturelle de 40 px est séparée
+    // dessous. La hauteur du média reste bornée par le « clamp 170-300 » de
+    // la maquette : sur tablette en paysage, l'annonce occupe sa zone sans
+    // manger la hauteur des cartes (et le FittedBox de secours ne s'enclenche
+    // pas). Marges : 20 sur téléphone, 24 sur tablette, 36 sur grand écran.
+    final marge = largeur <= 420
+        ? 20.0
+        : largeur <= 900
+            ? 24.0
+            : 36.0;
     final largeurInterne = math.max(1.0, largeur - marge * 2).toDouble();
-    final entete = (largeurInterne * 9 / 16 + 40.0).toDouble();
+    final mediaHauteur =
+        (largeurInterne * 9 / 16).clamp(170.0, 300.0).toDouble();
+    final entete = mediaHauteur + 40.0;
     final surplus = hauteur - somme() - entete;
     if (surplus > 0) {
       const respirations = [

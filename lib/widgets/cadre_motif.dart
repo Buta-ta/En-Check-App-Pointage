@@ -38,7 +38,16 @@ class CadreMotif extends StatelessWidget {
         (defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
-    if (!bureauWeb) return child;
+    // Garde-fou tactile (test tablette 3/12) : la détection « plateforme »
+    // seule ne suffit pas — une tablette Chrome/ChromeOS se présente comme
+    // un bureau (plateforme linux) et déclenchait la coque « téléphone posé
+    // sur l'étoffe ». Tout pointeur tactile ou stylet = tout l'écran.
+    final geste = MediaQuery.gesturesOf(context);
+    if (!bureauWeb ||
+        geste == TouchGestureKind.touch ||
+        geste == TouchGestureKind.stylus) {
+      return child;
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
