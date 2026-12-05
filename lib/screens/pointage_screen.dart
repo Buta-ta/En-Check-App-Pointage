@@ -32,6 +32,8 @@ import '../services/annonces_accueil_service.dart';
 import '../widgets/carrousel_annonces_accueil.dart';
 import '../widgets/mes_pauses_lignes.dart';
 import '../widgets/carte_annonces_accueil.dart';
+import '../widgets/diagnostic_borne_dialog.dart';
+import '../services/version_borne_service.dart';
 import '../widgets/ecran_enrolement_borne.dart';
 import '../widgets/selection_mode_pointage.dart';
 import '../services/appareil_service.dart';
@@ -273,6 +275,9 @@ class _PointageScreenState extends State<PointageScreen> {
     _timer = Timer.periodic(
         const Duration(seconds: 1), (timer) => _mettreAJourHeure());
     _initialiserApp();
+    // Référence de version : la signature du bundle servi au démarrage sert
+    // de base à la détection de « nouvelle version disponible ».
+    VersionBorneService.capturerReference();
     WidgetsBinding.instance.addPostFrameCallback((_) => _verifierTutoriel());
   }
 
@@ -3093,6 +3098,11 @@ class _PointageScreenState extends State<PointageScreen> {
     final deviceCtrl = TextEditingController();
     final secretCtrl = TextEditingController();
     final dejaPrete = await BorneService.aUnBailValide();
+    // Mesures de version : la version compilée, la version publiée et
+    // l'éventuelle nouvelle publication (bundle servi différent de celui
+    // que fait tourner cette tablette = cache PWA périmé).
+    final nouvelleVersion = await VersionBorneService.nouvelleVersionDisponible();
+    final versionServie = await VersionBorneService.lireVersionServie();
 
     if (!mounted) return;
     await showDialog<void>(
@@ -3195,9 +3205,68 @@ class _PointageScreenState extends State<PointageScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 16),
+                // Version de l'application : visible dans la modale. Si une
+                // nouvelle publication est détectée, un rappel propose
+                // d'actualiser (le vidage du cache PWA est automatique).
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 10, horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: (nouvelleVersion ? Colors.indigo : Colors.grey)
+                        .withOpacity(sombre ? 0.18 : 0.06),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: (nouvelleVersion ? Colors.indigo : Colors.grey)
+                          .withOpacity(0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        versionServie['version'] != null
+                            ? 'Version publiée : ${versionServie['version']}'
+                                '${versionServie['maj'] != null ? ' — ${versionServie['maj']}' : ''}'
+                            : 'Version en cours : ${VersionBorneService.versionBuild}',
+                        style:
+                            const TextStyle(fontSize: 11.5, height: 1.35),
+                      ),
+                      if (nouvelleVersion) ...[
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: () =>
+                              VersionBorneService.actualiserApplication(),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.refresh,
+                                  size: 16, color: Colors.indigo),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Nouvelle version disponible — touchez pour actualiser.',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      height: 1.35,
+                                      color: Colors.indigo,
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
             actions: [
+              TextButton(
+                onPressed: () => afficherDiagnosticBorne(ctx),
+                child: const Text('Diagnostic'),
+              ),
               if (dejaPrete) ...[
                 TextButton(
                   onPressed: () async {
