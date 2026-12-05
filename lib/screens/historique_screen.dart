@@ -10,6 +10,8 @@ import '../services/connectivity_service.dart';
 import '../services/heure_pointage.dart'; // ⭐ LIVRAISON 19 — conversion d'heure
 import '../services/pause_service.dart'; // ⏸ LOT D — les pauses
 import '../services/trusted_punch_service.dart'; // ⭐ jeton de session (mes pauses)
+import '../services/correction_service.dart'; // demandes de correction de pointage
+import '../widgets/correction_dialog.dart'; // « Signaler une erreur »
 import '../services/geofencing_service.dart'; // ⏸ LOT D — mention « Hors site »
 import '../services/motif_service.dart';
 import '../services/historique_periode.dart';
@@ -85,6 +87,8 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
   List<Map<String, dynamic>> _mesPauses = [];
   List<String> _mesPausesAVerifier = [];
   String _mesPausesEtat = 'vide';
+  String _correctionsEtat = 'chargement'; // chargement|ok|sans_session|session_expiree|indisponible
+  List<Map<String, dynamic>> _correctionsDemandes = [];
 
   /// Seuil de rappel en minutes : dépassement du créneau (prévue + tolérance)
   /// quand la grille est connue, sinon l'ancien délai de 75 min (§3.3).
@@ -115,6 +119,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     _chargerHistorique();
     _chargerPause();
     _chargerMesPauses();
+    _chargerCorrections();
     _rafraichirProfil();
     _chargerNomEntreprise();
   }
@@ -545,6 +550,148 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
             const SizedBox(height: 6),
             for (final ligne in _mesPausesAVerifier)
               MesPausesAlerte(texte: ligne),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // DEMANDES DE CORRECTION DE POINTAGE — la demande est traçable
+  // (RPC scopée session, journalisée) et suivie (statut + réponse).
+  // ═══════════════════════════════════════════════════════════
+
+  Future<void> _chargerCorrections() async {
+    final res = await CorrectionService.mesDemandes();
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      setState(() {
+        _correctionsEtat = 'ok';
+        _correctionsDemandes =
+            (res['demandes'] as List).cast<Map<String, dynamic>>();
+      });
+    } else {
+      final erreur = res['erreur'];
+      setState(() {
+        _correctionsEtat = erreur == 'session'
+            ? (TrustedPunchService.jeton == null
+                ? 'sans_session'
+                : 'session_expiree')
+            : 'indisponible';
+        _correctionsDemandes = [];
+      });
+    }
+  }
+
+  Widget _construireCarteCorrections() {
+    String? message;
+    final lignes = <Widget>[];
+    if (_correctionsEtat == 'chargement') {
+      message = 'Chargement des demandes…';
+    } else if (_correctionsEtat == 'sans_session') {
+      message = 'Identifiez-vous pour envoyer et suivre une demande.';
+    } else if (_correctionsEtat == 'session_expiree') {
+      message = 'Session expirée — réidentifiez-vous pour vos demandes.';
+    } else if (_correctionsEtat == 'indisponible') {
+      message = 'Le suivi des demandes est indisponible pour le moment.';
+    } else if (_correctionsDemandes.isEmpty) {
+      message = 'Aucune demande pour le moment.';
+    } else {
+      for (final d in _correctionsDemandes.take(5)) {
+        final statut = (d['statut'] ?? 'en_attente').toString();
+        final reponse = (d['reponse'] ?? '').toString();
+        lignes.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${CorrectionService.libelleType((d['type_demande'] ?? 'autre').toString())}'
+                      '${d['jour'] == null ? '' : ' · ${d['jour']}'}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _palette.texteFort,
+                      ),
+                    ),
+                  ),
+                  _ChipStatutCorrection(statut: statut, palette: _palette),
+                ],
+              ),
+              if (reponse.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Réponse : $reponse',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _palette.texteSecondaire,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ));
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _palette.bordure.withOpacity(0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flag_outlined,
+                  size: 16, color: _palette.texteFort),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'CORRECTIONS DE POINTAGE',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: _palette.texteFort,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Une erreur sur un pointage ? Signalez-la : votre demande '
+            'est enregistrée, puis examinée.',
+            style: TextStyle(fontSize: 12, color: _palette.texteSecondaire),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await afficherCorrectionDialog(context);
+                await _chargerCorrections();
+              },
+              icon: const Icon(Icons.flag_outlined, size: 16),
+              label: const Text('Signaler une erreur'),
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 10),
+            Text(message,
+                style: TextStyle(fontSize: 12, color: _palette.texteSecondaire)),
+          ] else if (lignes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...lignes,
           ],
         ],
       ),
@@ -1083,6 +1230,10 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
           _construireCarteMesPauses(),
           const SizedBox(height: 16),
 
+          // Demandes de correction de pointage : demande traçable + suivi.
+          _construireCarteCorrections(),
+          const SizedBox(height: 16),
+
           const SizedBox(height: 12),
 
           // 💬 Contrat étape 2 : un refus de session (expirée, ancien jeton…)
@@ -1588,4 +1739,42 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     );
   }
 
+}
+/// Chip de statut d'une demande de correction (En attente / Acceptée / Refusée).
+class _ChipStatutCorrection extends StatelessWidget {
+  const _ChipStatutCorrection({required this.statut, required this.palette});
+
+  final String statut;
+  final AccueilPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color couleur;
+    switch (statut) {
+      case 'acceptee':
+        couleur = const Color(0xFF2E7D32);
+        break;
+      case 'refusee':
+        couleur = const Color(0xFFB3261E);
+        break;
+      default:
+        couleur = const Color(0xFF8A6D1F);
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: couleur.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: couleur.withOpacity(0.35)),
+      ),
+      child: Text(
+        CorrectionService.libelleStatut(statut),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: couleur,
+        ),
+      ),
+    );
+  }
 }
