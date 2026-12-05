@@ -121,11 +121,22 @@ jobs:
       # On vide d'abord le dossier : l'ancien build contenait des fichiers
       # inutiles laissés par des essais locaux (.vercel, .DS_Store…).
       # flutter build web recrée tout proprement.
+      # ── 4b. Étampiller la version de ce build ────────────────────────────
+      # version.json est publié avec le site (la tablette l'affiche et le
+      # compare) ; --dart-define grave la même version dans le bundle.
+      - name: Étampiller la version
+        run: |
+          SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          MAJ=$(date -u +%F)
+          printf '{"version": "1.0.0+%s", "maj": "%s"}\n' "$SHA" "$MAJ" > web/version.json
+          cat web/version.json
+
       - name: Compiler l'application web
         run: |
           rm -rf build/web
+          SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
           set +e
-          flutter build web --release 2>&1 | tee /tmp/build-web.log
+          flutter build web --release --dart-define=APP_VERSION=1.0.0+$SHA 2>&1 | tee /tmp/build-web.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
