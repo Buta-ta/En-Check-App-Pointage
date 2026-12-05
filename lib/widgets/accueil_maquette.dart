@@ -10,9 +10,11 @@ import 'package:flutter/material.dart';
 /// dernier FittedBox évite toute coupe au lieu d'introduire un défilement.
 ///
 /// Grand écran : la composition occupe toute la largeur reçue (décision
-/// « l'interface couvre tout l'écran »). La hauteur du média reste bornée par
-/// le « clamp 170-300 » de la maquette pour que la page garde son « zéro
-/// scroll » en paysage. La référence 412 × 869 ne change pas d'un pixel.
+/// « l'interface couvre tout l'écran »), avec la même marge de bord (20) que
+/// les autres pages — la page d'accueil apparaît pleine dans la coque, comme
+/// le reste de l'app. La hauteur du média reste bornée par le « clamp 170-300 »
+/// de la maquette pour que la page garde son « zéro scroll » en paysage. La
+/// référence 412 × 869 ne change pas d'un pixel.
 class AccueilMaquette extends StatelessWidget {
   const AccueilMaquette({
     super.key,
@@ -209,12 +211,10 @@ class _Disposition {
     // dessous. La hauteur du média reste bornée par le « clamp 170-300 » de
     // la maquette : sur tablette en paysage, l'annonce occupe sa zone sans
     // manger la hauteur des cartes (et le FittedBox de secours ne s'enclenche
-    // pas). Marges : 20 sur téléphone, 24 sur tablette, 36 sur grand écran.
-    final marge = largeur <= 420
-        ? 20.0
-        : largeur <= 900
-            ? 24.0
-            : 36.0;
+    // pas). Marge de bord : 20, la même que les autres pages (historique,
+    // maquette 412 × 869) — la page d'accueil apparaît « pleine » dans la
+    // coque, exactement comme le reste de l'app.
+    const marge = 20.0;
     final largeurInterne = math.max(1.0, largeur - marge * 2).toDouble();
     final mediaHauteur =
         (largeurInterne * 9 / 16).clamp(170.0, 300.0).toDouble();
