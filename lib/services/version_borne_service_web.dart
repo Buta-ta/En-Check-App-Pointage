@@ -200,8 +200,8 @@ class VersionBorneService {
           'detail': 'Stockage non vérifiable sur cet appareil',
         };
       } else {
-        final usage = estimation.usage ?? 0;
-        final quota = estimation.quota ?? 0;
+        final usage = (estimation['usage'] as num?)?.toInt() ?? 0;
+        final quota = (estimation['quota'] as num?)?.toInt() ?? 0;
         final mo = (int valeur) => (valeur / (1024 * 1024)).toStringAsFixed(1);
         resultats['stockage'] = {
           'etat': 'ok',
