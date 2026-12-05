@@ -60394,10 +60394,8 @@ A.aD3.prototype={
 $2(a,b){return a+b},
 $S:130}
 A.xq.prototype={
-I(a){var s,r=A.b3()===B.aU||A.b3()===B.bk||A.b3()===B.bj
-if(r){s=window.navigator.maxTouchPoints
-s=(s==null?0:s)>0}else s=!0
-if(s)return this.c
+I(a){var s=A.b3()===B.aU||A.b3()===B.bk||A.b3()===B.bj
+if(!s)return this.c
 return A.js(new A.ac_(this))}}
 A.ac_.prototype={
 $2(a,b){var s,r,q,p,o,n,m,l,k,j,i,h,g=null,f=b.b
