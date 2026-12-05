@@ -95,8 +95,9 @@ class BoutonBorneAccueil extends StatelessWidget {
     required this.onPressed,
   });
 
-  /// 'aActiver' | 'refusee' | 'inconnu' | 'ok' — la même table d'états que
-  /// l'ancien bandeau, dont les textes font foi (textes figés).
+  /// 'aActiver' | 'refusee' | 'inconnu' | 'ok' | 'bailBientot' | 'bailExpire'
+  /// — la même table d'états que l'ancien bandeau, dont les textes font foi
+  /// (textes figés), plus les deux états d'alerte de bail.
   final String etat;
   final String message;
   final AccueilPalette palette;
@@ -110,6 +111,10 @@ class BoutonBorneAccueil extends StatelessWidget {
         return EnCheckColors.erreur;
       case 'aActiver':
         return Colors.indigo;
+      case 'bailExpire':
+        return EnCheckColors.erreur;
+      case 'bailBientot':
+        return EnCheckColors.terreChaude;
       default:
         return EnCheckColors.terreChaude;
     }

@@ -124,6 +124,12 @@ class BorneService {
     return secret != null && secret.isNotEmpty;
   }
 
+  /// Date d'expiration du bail courant (null si aucun bail connu).
+  static Future<DateTime?> getBailExpireLe() async {
+    final box = await _box();
+    return DateTime.tryParse('${box.get(_kJetonExpireLe) ?? ''}');
+  }
+
   /// Un bail existe-t-il encore (en mémoire ou dans le Hive fermé) ?
   static Future<bool> aUnBailValide() async {
     if (_jetonBorne != null && _jetonBorne!.isNotEmpty) {
@@ -153,6 +159,56 @@ class BorneService {
       };
     }
     return authentifier(deviceId: deviceId, secret: secret);
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // 👀 SUPERVISION DES BORNES (vue entreprise, scopée jeton borne)
+  // ─────────────────────────────────────────────────────────
+
+  /// Liste l'état des bornes de l'entreprise (jamais les secrets ni les
+  /// jetons). Scopée par le jeton de CETTE borne : chaque ligne porte le
+  /// device_id, la fin de bail, la révocation et les dernières activités.
+  ///
+  /// Retourne `{ok:true, bornes:[…], bail_expire_le}` ou `{ok:false, erreur}`.
+  static Future<Map<String, dynamic>> supervision() async {
+    if (_jetonBorne == null || _jetonBorne!.isEmpty) {
+      // Recharge depuis le Hive fermé (rechargement de page).
+      await aUnBailValide();
+    }
+    final jeton = _jetonBorne;
+    if (jeton == null || jeton.isEmpty) {
+      return {
+        'ok': false,
+        'erreur': 'Borne non authentifiée — activez la borne pour la '
+            'supervision.',
+      };
+    }
+    try {
+      final reponse = await SupabaseService.client.rpc(
+        'encheck_borne_supervision',
+        params: {'p_jeton_borne': jeton},
+      );
+      final brut = reponse is String ? jsonDecode(reponse) : reponse;
+      if (brut is! Map) {
+        return {'ok': false, 'erreur': 'Réponse de supervision illisible.'};
+      }
+      if (brut['ok'] != true) {
+        return {
+          'ok': false,
+          'erreur': 'Supervision refusée : ${brut['raison'] ?? 'raison inconnue'}',
+        };
+      }
+      final bornes = (brut['bornes'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      return {
+        'ok': true,
+        'bornes': bornes,
+        'bail_expire_le': brut['bail_expire_le'],
+      };
+    } catch (e) {
+      return {'ok': false, 'erreur': 'Connexion au serveur impossible : $e'};
+    }
   }
 
   // ─────────────────────────────────────────────────────────

@@ -33,6 +33,7 @@ import '../widgets/carrousel_annonces_accueil.dart';
 import '../widgets/mes_pauses_lignes.dart';
 import '../widgets/carte_annonces_accueil.dart';
 import '../widgets/diagnostic_borne_dialog.dart';
+import '../widgets/supervision_borne_dialog.dart';
 import '../services/version_borne_service.dart';
 import '../widgets/ecran_enrolement_borne.dart';
 import '../widgets/selection_mode_pointage.dart';
@@ -163,6 +164,13 @@ class _PointageScreenState extends State<PointageScreen> {
   String _etatBorne = 'inconnu';
   Timer? _timerPauses;
 
+  // ⏳ Alerte d'expiration du bail de borne : 'expirant' (< 2 h) | 'expire'.
+  // Vérifiée à l'ouverture puis une fois par minute (comparaison de dates,
+  // aucun setState tant que l'état ne change pas — exigence énergie).
+  DateTime? _bailExpireLe;
+  String? _bailAlerte;
+  Timer? _timerBail;
+
   // 🔢 PIN
   String numeroMatricule = '';
   String codePin = '';
@@ -275,6 +283,9 @@ class _PointageScreenState extends State<PointageScreen> {
     // La file d'attente devient visible : au retour du réseau, on rafraîchit
     // juste le compteur (uniquement sur changement d'état — exigence énergie).
     ConnectivityService.etatEnLigne.addListener(_surChangementReseau);
+    _chargerEtatBail();
+    _timerBail = Timer.periodic(
+        const Duration(minutes: 1), (_) => _chargerEtatBail());
     _timer = Timer.periodic(
         const Duration(seconds: 1), (timer) => _mettreAJourHeure());
     _initialiserApp();
@@ -299,6 +310,7 @@ class _PointageScreenState extends State<PointageScreen> {
   @override
   void dispose() {
     ConnectivityService.etatEnLigne.removeListener(_surChangementReseau);
+    _timerBail?.cancel();
     _timer?.cancel();
     _timerPauses?.cancel();
     _timerPersonneSuivante?.cancel();
@@ -2482,8 +2494,8 @@ class _PointageScreenState extends State<PointageScreen> {
       valueListenable: MotifService.actif,
       builder: (context, motif, _) {
         final palette = AccueilPalette.pour(motif, themeService.isDarkMode);
-        final borneVisible =
-            (_moduleRecoFacialeActif || _kioskMode) && !_bornePrete;
+        final borneVisible = (_moduleRecoFacialeActif || _kioskMode) &&
+            (!_bornePrete || _bailAlerte != null);
         final afficherActionEnrolement =
             ModePointagePolicy.afficherActionEnrolement(
           borneActive: _kioskMode,
@@ -2536,9 +2548,19 @@ class _PointageScreenState extends State<PointageScreen> {
                               top: 76,
                               right: 16,
                               child: BoutonBorneAccueil(
-                                etat: _bornePrete ? 'ok' : _etatBorne,
-                                message: _messageEtatBorne(
-                                    _bornePrete ? 'ok' : _etatBorne),
+                                // L'alerte de bail passe avant l'état de la
+                                // borne : une expiration proche doit se voir.
+                                etat: _bailAlerte == 'expire'
+                                    ? 'bailExpire'
+                                    : _bailAlerte == 'expirant'
+                                        ? 'bailBientot'
+                                        : (_bornePrete ? 'ok' : _etatBorne),
+                                message: _bailAlerte == 'expire'
+                                    ? _messageEtatBorne('bailExpire')
+                                    : _bailAlerte == 'expirant'
+                                        ? _messageEtatBorne('bailBientot')
+                                        : _messageEtatBorne(
+                                            _bornePrete ? 'ok' : _etatBorne),
                                 palette: palette,
                                 onPressed: () => _afficherDialogBorne(),
                               ),
@@ -3091,6 +3113,80 @@ class _PointageScreenState extends State<PointageScreen> {
     );
   }
 
+  // ═══════════════════════════════════════════════════════════
+  // ⏳ ALERTE D'EXPIRATION DU BAIL DE BORNE
+  // ═══════════════════════════════════════════════════════════
+
+  /// Heure courte HH:MM en heure locale (les dates serveur sont en UTC).
+  static String _heureCourte(DateTime date) {
+    final l = date.toLocal();
+    final h = l.hour.toString().padLeft(2, '0');
+    final m = l.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  /// État d'alerte du bail : null (pas d'alerte), 'expirant' (< 2 h),
+  /// 'expire'. Un bail absent n'alerte pas : c'est l'état 'aActiver' qui parle.
+  static String? _calculerAlerteBail(DateTime? expire) {
+    if (expire == null) return null;
+    final reste = expire.difference(DateTime.now().toUtc());
+    if (reste.isNegative) return 'expire';
+    if (reste < const Duration(hours: 2)) return 'expirant';
+    return null;
+  }
+
+  /// Rafraîchit l'alerte de bail (au démarrage, une fois par minute, et après
+  /// chaque action de renouvellement). Ne redessine que si l'état change.
+  Future<void> _chargerEtatBail() async {
+    final expire = await BorneService.getBailExpireLe();
+    if (!mounted) return;
+    final alerte = _calculerAlerteBail(expire);
+    if (alerte != _bailAlerte || expire != _bailExpireLe) {
+      setState(() {
+        _bailExpireLe = expire;
+        _bailAlerte = alerte;
+      });
+    }
+  }
+
+  /// Renouvellement assisté du bail : le secret du coffre sécurisé est
+  /// réutilisé ; si le serveur refuse ou si le secret manque, on guide vers
+  /// la saisie de l'identifiant et du secret fournis par le superadmin
+  /// (`ouvrirFormulaire`).
+  Future<void> _renouvelerBailAssiste(
+    BuildContext ctx,
+    void Function(VoidCallback) setDialogState, {
+    required VoidCallback ouvrirFormulaire,
+  }) async {
+    final resultat = await BorneService.renouvelerBail();
+    await _chargerEtatBail();
+    if (resultat['ok'] == true) {
+      final expire = resultat['expire_le'] == null
+          ? null
+          : DateTime.tryParse(resultat['expire_le'].toString());
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+          content: Text(expire == null
+              ? 'Bail renouvelé.'
+              : 'Bail renouvelé jusqu\'à ${_heureCourte(expire)}.'),
+          backgroundColor: EnCheckColors.succes,
+        ));
+      }
+      setDialogState(() {});
+      return;
+    }
+    if (ctx.mounted) {
+      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+        content: Text(resultat['erreur'] ??
+            'Renouvellement impossible — réessayez ou contactez le superadmin.'),
+        backgroundColor: EnCheckColors.erreur,
+      ));
+    }
+    // Renouvellement assisté : le formulaire de saisie (identifiant + secret
+    // fournis par le superadmin) s'ouvre pour guider la suite.
+    setDialogState(ouvrirFormulaire);
+  }
+
   /// Le texte de notification de la borne pour un état donné. Ce sont les
   /// textes de l'ancien bandeau, inchangés (textes figés) : l'icône de
   /// notification de l'accueil et le dialogue de gestion les affichent tous
@@ -3104,6 +3200,10 @@ class _PointageScreenState extends State<PointageScreen> {
       case 'aActiver':
         return "Borne à activer — touchez pour saisir l'identifiant "
             "et le secret fournis par le superadmin.";
+      case 'bailBientot':
+        return "Bail de la borne à renouveler bientôt — touchez pour gérer.";
+      case 'bailExpire':
+        return "Bail de la borne expiré — touchez pour renouveler.";
       default:
         return "État de la borne non vérifié (vérification impossible "
             "pour l'instant) — touchez pour gérer.";
@@ -3126,6 +3226,12 @@ class _PointageScreenState extends State<PointageScreen> {
     // que fait tourner cette tablette = cache PWA périmé).
     final nouvelleVersion = await VersionBorneService.nouvelleVersionDisponible();
     final versionServie = await VersionBorneService.lireVersionServie();
+    // État du bail, frais pour cette ouverture : l'alerte d'expiration et le
+    // renouvellement assisté s'appuient dessus.
+    await _chargerEtatBail();
+    // Renouvellement assisté : si le renouvellement automatique échoue,
+    // le formulaire de saisie (identifiant + secret du superadmin) s'ouvre.
+    var activationForcee = false;
 
     if (!mounted) return;
     await showDialog<void>(
@@ -3198,11 +3304,81 @@ class _PointageScreenState extends State<PointageScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                if (dejaPrete) ...[
+                // ⏳ Alerte d'expiration du bail : le renouvellement assisté
+                //    est proposé avant toute interruption.
+                if (_bailAlerte != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: (_bailAlerte == 'expire'
+                              ? EnCheckColors.erreur
+                              : EnCheckColors.terreChaude)
+                          .withOpacity(sombre ? 0.22 : 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: (_bailAlerte == 'expire'
+                                ? EnCheckColors.erreur
+                                : EnCheckColors.terreChaude)
+                            .withOpacity(0.4),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _bailAlerte == 'expire'
+                              ? 'Le bail de cette borne est expiré. '
+                                  'Renouvelez-le pour rétablir la '
+                                  'synchronisation du personnel.'
+                              : 'Le bail de cette borne expire à '
+                                  '${_heureCourte(_bailExpireLe!)}. '
+                                  'Renouvelez-le pour éviter '
+                                  'l\'interruption.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: _bailAlerte == 'expire'
+                                ? EnCheckColors.erreur
+                                : EnCheckColors.terreChaude,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => _renouvelerBailAssiste(
+                            ctx,
+                            setDialogState,
+                            ouvrirFormulaire: () =>
+                                activationForcee = true,
+                          ),
+                          icon: const Icon(Icons.autorenew, size: 16),
+                          label: const Text('Renouveler maintenant'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: EnCheckColors.terreChaude,
+                            foregroundColor: EnCheckColors.blanc,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (dejaPrete && !activationForcee) ...[
                   const Text(
                     "Un bail de borne est actif sur cette tablette. "
                     "Le personnel se synchronise depuis le serveur.",
                     style: TextStyle(fontSize: 13, height: 1.5),
+                  ),
+                  const SizedBox(height: 10),
+                  // 👀 Supervision : l'état des bornes de l'entreprise, lu
+                  //    depuis le serveur (jamais de secret ni de jeton).
+                  OutlinedButton.icon(
+                    onPressed: () => afficherSupervisionBornes(ctx),
+                    icon: const Icon(Icons.router_outlined, size: 16),
+                    label: const Text('Supervision des bornes'),
                   ),
                 ] else ...[
                   const Text(
@@ -3290,11 +3466,12 @@ class _PointageScreenState extends State<PointageScreen> {
                 onPressed: () => afficherDiagnosticBorne(ctx),
                 child: const Text('Diagnostic'),
               ),
-              if (dejaPrete) ...[
+              if (dejaPrete && !activationForcee) ...[
                 TextButton(
                   onPressed: () async {
                     Navigator.of(ctx).pop();
                     await BorneService.seDeconnecter();
+                    await _chargerEtatBail();
                     if (mounted) {
                       setState(() => _bornePrete = false);
                       _afficherErreur(
@@ -3313,7 +3490,16 @@ class _PointageScreenState extends State<PointageScreen> {
                 ),
               ] else ...[
                 TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
+                  onPressed: () {
+                    // Renouvellement assisté : si un bail existe encore,
+                    // « Annuler » revient à la vue de gestion au lieu de
+                    // fermer la modale.
+                    if (dejaPrete) {
+                      setDialogState(() => activationForcee = false);
+                    } else {
+                      Navigator.of(ctx).pop();
+                    }
+                  },
                   child: const Text("Annuler"),
                 ),
                 ElevatedButton(
@@ -3332,6 +3518,7 @@ class _PointageScreenState extends State<PointageScreen> {
                           _bornePrete = true;
                         });
                       }
+                      await _chargerEtatBail();
                       await _chargerTousEmbeddingsEntreprise();
                       await _detecterEmployesNonEnroles();
                     } else {
