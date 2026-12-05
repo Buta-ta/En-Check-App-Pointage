@@ -2484,8 +2484,10 @@ class _PointageScreenState extends State<PointageScreen> {
                             salutation: _buildSalutation(palette),
                             cartesAction: _buildCartesAction(palette),
                             aujourdhui: _buildBarreAujourdhui(palette),
-                            alerteBorne:
-                                borneVisible ? _buildBandeauBorne() : null,
+                            // Le bandeau d'état de la borne a été remplacé par
+                            // l'icône de notification de la borne (voir plus bas) :
+                            // même information, un seul point d'entrée.
+                            alerteBorne: null,
                             actionBorne: afficherActionEnrolement
                                 ? _buildBoutonEnrolerNouvelEmploye()
                                 : null,
@@ -2499,6 +2501,18 @@ class _PointageScreenState extends State<PointageScreen> {
                                 nombre: _annoncesAccueil.length,
                                 palette: palette,
                                 onPressed: () => _ouvrirAnnonces(palette),
+                              ),
+                            ),
+                          if (borneVisible)
+                            Positioned(
+                              top: 76,
+                              right: 16,
+                              child: BoutonBorneAccueil(
+                                etat: _bornePrete ? 'ok' : _etatBorne,
+                                message: _messageEtatBorne(
+                                    _bornePrete ? 'ok' : _etatBorne),
+                                palette: palette,
+                                onPressed: () => _afficherDialogBorne(),
                               ),
                             ),
                           Positioned(
@@ -3049,77 +3063,27 @@ class _PointageScreenState extends State<PointageScreen> {
     );
   }
 
-  /// 🖥️ CONTRAT ÉTAPE 3 — bandeau de la borne autorisée.
-  Widget _buildBandeauBorne() {
-    // ⭐ PTG-01.3 (lisibilité clair/sombre) + PTG-01.5 (4 états honnêtes) :
-    // on n'affirme un refus QUE s'il est prouvé ; sinon on dit que l'état
-    // est non vérifié. Les droits et la logique d'autorisation ne changent
-    // pas — seul l'affichage dit la vérité sur ce qui est connu.
-    final sombre = Theme.of(context).brightness == Brightness.dark;
-    final etat = _bornePrete ? 'ok' : _etatBorne;
-    Color couleurFond;
-    Color couleurBord;
-    Color couleurIcone;
-    Color couleurTexte;
-    String texte;
-    if (etat == 'ok') {
-      couleurFond = Colors.green.withOpacity(sombre ? 0.18 : 0.08);
-      couleurBord = Colors.green.withOpacity(0.35);
-      couleurIcone = sombre ? Colors.green.shade300 : Colors.green.shade700;
-      couleurTexte = sombre ? Colors.green.shade200 : Colors.green.shade800;
-      texte =
-          "Borne autorisée — personnel synchronisé. Touchez pour gérer.";
-    } else if (etat == 'refusee') {
-      couleurFond = EnCheckColors.erreur.withOpacity(sombre ? 0.22 : 0.08);
-      couleurBord = EnCheckColors.erreur.withOpacity(0.4);
-      couleurIcone = sombre ? const Color(0xFFE57373) : EnCheckColors.erreur;
-      couleurTexte = sombre ? const Color(0xFFFFCDD2) : EnCheckColors.erreur;
-      texte =
-          "Borne non autorisée (le serveur a refusé l'accès) — touchez pour gérer.";
-    } else if (etat == 'aActiver') {
-      couleurFond = Colors.indigo.withOpacity(sombre ? 0.25 : 0.08);
-      couleurBord = Colors.indigo.withOpacity(0.35);
-      couleurIcone = sombre ? Colors.indigo.shade200 : Colors.indigo.shade400;
-      couleurTexte = sombre ? Colors.indigo.shade100 : Colors.indigo.shade700;
-      texte = "Borne à activer — touchez pour saisir l'identifiant "
-          "et le secret fournis par le superadmin.";
-    } else {
-      couleurFond = EnCheckColors.terreChaude.withOpacity(sombre ? 0.22 : 0.1);
-      couleurBord = EnCheckColors.terreChaude.withOpacity(0.4);
-      couleurIcone = EnCheckColors.terreChaude;
-      couleurTexte =
-          sombre ? EnCheckColors.sableDore : EnCheckColors.brunProfond;
-      texte = "État de la borne non vérifié (vérification impossible "
-          "pour l'instant) — touchez pour gérer.";
+  /// Le texte de notification de la borne pour un état donné. Ce sont les
+  /// textes de l'ancien bandeau, inchangés (textes figés) : l'icône de
+  /// notification de l'accueil et le dialogue de gestion les affichent tous
+  /// les deux pour que l'utilisateur comprenne l'état de la borne.
+  static String _messageEtatBorne(String etat) {
+    switch (etat) {
+      case 'ok':
+        return "Borne autorisée — personnel synchronisé. Touchez pour gérer.";
+      case 'refusee':
+        return "Borne non autorisée (le serveur a refusé l'accès) — touchez pour gérer.";
+      case 'aActiver':
+        return "Borne à activer — touchez pour saisir l'identifiant "
+            "et le secret fournis par le superadmin.";
+      default:
+        return "État de la borne non vérifié (vérification impossible "
+            "pour l'instant) — touchez pour gérer.";
     }
-    return GestureDetector(
-      onTap: _afficherDialogBorne,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        decoration: BoxDecoration(
-          color: couleurFond,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: couleurBord),
-        ),
-        child: Row(
-          children: [
-            Icon(etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
-                size: 20, color: couleurIcone),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(texte,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: couleurTexte,
-                  )),
-            ),
-          ],
-        ),
-      ),
-    );
   }
+
+  /// L'état courant de la borne, dans la même table que l'ancien bandeau.
+  String get _etatBorneCourant => _bornePrete ? 'ok' : _etatBorne;
 
   /// 🖥️ Dialogue de provisionnement de la borne (contrat étape 3).
   /// Le secret `bs1_` est présenté une seule fois par le superadmin :
@@ -3134,116 +3098,169 @@ class _PointageScreenState extends State<PointageScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(
-            children: [
-              const Icon(Icons.laptop_mac, color: EnCheckColors.terreChaude),
-              const SizedBox(width: 10),
-              Text(dejaPrete ? "Borne autorisée" : "Autoriser cette borne",
-                  style: const TextStyle(fontSize: 17)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (dejaPrete) ...[
-                const Text(
-                  "Un bail de borne est actif sur cette tablette. "
-                  "Le personnel se synchronise depuis le serveur.",
-                  style: TextStyle(fontSize: 13, height: 1.5),
-                ),
-              ] else ...[
-                const Text(
-                  "Saisissez l'identifiant de l'appareil et le secret "
-                  "communiqués par le superadmin (présenté une seule fois).",
-                  style: TextStyle(fontSize: 13, height: 1.5),
+        builder: (ctx, setDialogState) {
+          final sombre = Theme.of(ctx).brightness == Brightness.dark;
+          final etat = _etatBorneCourant;
+          Color couleurEtat;
+          Color couleurFond;
+          if (etat == 'ok') {
+            couleurEtat = sombre ? Colors.green.shade300 : Colors.green.shade700;
+            couleurFond = Colors.green.withOpacity(sombre ? 0.18 : 0.08);
+          } else if (etat == 'refusee') {
+            couleurEtat = sombre ? const Color(0xFFE57373) : EnCheckColors.erreur;
+            couleurFond = EnCheckColors.erreur.withOpacity(sombre ? 0.22 : 0.08);
+          } else if (etat == 'aActiver') {
+            couleurEtat = sombre ? Colors.indigo.shade200 : Colors.indigo.shade400;
+            couleurFond = Colors.indigo.withOpacity(sombre ? 0.25 : 0.08);
+          } else {
+            couleurEtat = EnCheckColors.terreChaude;
+            couleurFond = EnCheckColors.terreChaude.withOpacity(sombre ? 0.22 : 0.1);
+          }
+          return AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(
+              children: [
+                Icon(etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
+                    color: couleurEtat),
+                const SizedBox(width: 10),
+                Text(dejaPrete ? "Borne autorisée" : "Autoriser cette borne",
+                    style: const TextStyle(fontSize: 17)),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // La notification de la borne, en tête du dialogue : l'état
+                // est lu d'un coup d'œil avant d'agir (mêmes textes figés que
+                // l'ancien bandeau).
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 10, horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: couleurFond,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: couleurEtat.withOpacity(0.4)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
+                          size: 18, color: couleurEtat),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _messageEtatBorne(etat),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: couleurEtat,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
-                TextField(
-                  controller: deviceCtrl,
-                  decoration: const InputDecoration(
-                    labelText: "Identifiant de l'appareil",
-                    border: OutlineInputBorder(),
+                if (dejaPrete) ...[
+                  const Text(
+                    "Un bail de borne est actif sur cette tablette. "
+                    "Le personnel se synchronise depuis le serveur.",
+                    style: TextStyle(fontSize: 13, height: 1.5),
                   ),
+                ] else ...[
+                  const Text(
+                    "Saisissez l'identifiant de l'appareil et le secret "
+                    "communiqués par le superadmin (présenté une seule fois).",
+                    style: TextStyle(fontSize: 13, height: 1.5),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: deviceCtrl,
+                    decoration: const InputDecoration(
+                      labelText: "Identifiant de l'appareil",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: secretCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: "Secret de la borne (bs1_...)",
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              if (dejaPrete) ...[
+                TextButton(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await BorneService.seDeconnecter();
+                    if (mounted) {
+                      setState(() => _bornePrete = false);
+                      _afficherErreur(
+                          "Borne retirée de cette tablette. Le cache local a été purgé.");
+                    }
+                  },
+                  child: const Text("Retirer la borne"),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: secretCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: "Secret de la borne (bs1_...)",
-                    border: OutlineInputBorder(),
-                  ),
+                TextButton(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await _chargerTousEmbeddingsEntreprise();
+                    await _detecterEmployesNonEnroles();
+                  },
+                  child: const Text("Synchroniser"),
+                ),
+              ] else ...[
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text("Annuler"),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final resultat = await BorneService.authentifier(
+                      deviceId: deviceCtrl.text,
+                      secret: secretCtrl.text,
+                    );
+                    if (resultat['ok'] == true) {
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      // 🖥️ La tablette devient une borne : bascule immédiate en
+                      //    mode kiosque, sans attendre un rechargement de config.
+                      if (mounted) {
+                        setState(() {
+                          _kioskMode = true;
+                          _bornePrete = true;
+                        });
+                      }
+                      await _chargerTousEmbeddingsEntreprise();
+                      await _detecterEmployesNonEnroles();
+                    } else {
+                      setDialogState(() {});
+                      if (ctx.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(resultat['erreur'] ??
+                                "Borne refusée — identifiants invalides."),
+                            backgroundColor: Colors.red.shade700,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text("Activer la borne"),
                 ),
               ],
             ],
-          ),
-          actions: [
-            if (dejaPrete) ...[
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(ctx).pop();
-                  await BorneService.seDeconnecter();
-                  if (mounted) {
-                    setState(() => _bornePrete = false);
-                    _afficherErreur(
-                        "Borne retirée de cette tablette. Le cache local a été purgé.");
-                  }
-                },
-                child: const Text("Retirer la borne"),
-              ),
-              TextButton(
-                onPressed: () async {
-                  Navigator.of(ctx).pop();
-                  await _chargerTousEmbeddingsEntreprise();
-                  await _detecterEmployesNonEnroles();
-                },
-                child: const Text("Synchroniser"),
-              ),
-            ] else ...[
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text("Annuler"),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final resultat = await BorneService.authentifier(
-                    deviceId: deviceCtrl.text,
-                    secret: secretCtrl.text,
-                  );
-                  if (resultat['ok'] == true) {
-                    if (ctx.mounted) Navigator.of(ctx).pop();
-                    // 🖥️ La tablette devient une borne : bascule immédiate en
-                    //    mode kiosque, sans attendre un rechargement de config.
-                    if (mounted) {
-                      setState(() {
-                        _kioskMode = true;
-                        _bornePrete = true;
-                      });
-                    }
-                    await _chargerTousEmbeddingsEntreprise();
-                    await _detecterEmployesNonEnroles();
-                  } else {
-                    setDialogState(() {});
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(resultat['erreur'] ??
-                              "Borne refusée — identifiants invalides."),
-                          backgroundColor: Colors.red.shade700,
-                        ),
-                      );
-                    }
-                  }
-                },
-                child: const Text("Activer la borne"),
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
     deviceCtrl.dispose();
