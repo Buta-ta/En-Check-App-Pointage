@@ -272,6 +272,9 @@ class _PointageScreenState extends State<PointageScreen> {
     super.initState();
     _mettreAJourHeure();
     _compterPointagesEnAttente();
+    // La file d'attente devient visible : au retour du réseau, on rafraîchit
+    // juste le compteur (uniquement sur changement d'état — exigence énergie).
+    ConnectivityService.etatEnLigne.addListener(_surChangementReseau);
     _timer = Timer.periodic(
         const Duration(seconds: 1), (timer) => _mettreAJourHeure());
     _initialiserApp();
@@ -295,6 +298,7 @@ class _PointageScreenState extends State<PointageScreen> {
 
   @override
   void dispose() {
+    ConnectivityService.etatEnLigne.removeListener(_surChangementReseau);
     _timer?.cancel();
     _timerPauses?.cancel();
     _timerPersonneSuivante?.cancel();
@@ -939,10 +943,12 @@ class _PointageScreenState extends State<PointageScreen> {
 
   Future<void> _lancerSynchronisation() async {
     if (!ConnectivityService.isOnline) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pas de connexion internet')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Hors ligne — les pointages sont gardés sur l\'appareil et partiront au retour du réseau.')));
       return;
     }
+    final avant = pointagesEnAttente;
     setState(() => syncEnCours = true);
     await SyncService.synchroniserAutomatique();
     await PhotoService.syncPhotosEnAttente();
@@ -950,9 +956,26 @@ class _PointageScreenState extends State<PointageScreen> {
     await _chargerPausesOuvertes(); // ⏸ le bandeau suit la synchro
     setState(() => syncEnCours = false);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Synchronisation terminée'),
-        backgroundColor: EnCheckColors.succes,
+      // Confirmation honnête de la réception : ce qui est annoncé vient du
+      // compteur réellement vidé, jamais d'un « c'est fait » supposé.
+      final apres = pointagesEnAttente;
+      final String message;
+      final Color fond;
+      if (avant > 0 && apres == 0) {
+        message = 'Pointages reçus par le serveur ($avant).';
+        fond = EnCheckColors.succes;
+      } else if (apres > 0) {
+        message = apres > 1
+            ? '$apres pointages encore en attente — réessayez.'
+            : '$apres pointage encore en attente — réessayez.';
+        fond = EnCheckColors.erreur;
+      } else {
+        message = 'Tout est à jour.';
+        fond = EnCheckColors.succes;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message),
+        backgroundColor: fond,
       ));
     }
   }
@@ -4601,44 +4624,75 @@ class _PointageScreenState extends State<PointageScreen> {
     );
   }
 
+  /// Le réseau change : la file d'attente doit refléter la réalité.
+  void _surChangementReseau() {
+    _compterPointagesEnAttente();
+  }
+
+  // Pastille « état de la file d'attente » — états EXPLICITES :
+  //   · « Hors ligne · X en attente d'envoi » (ou « Hors ligne »)
+  //   · « Envoi en cours… »
+  //   · « X pointages en attente »
+  //   · « À jour »
+  // Elle suit le réseau en direct (ConnectivityService.etatEnLigne).
   Widget _pillSync() {
-    final estEnLigne = ConnectivityService.isOnline;
     final couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
         EnCheckColors.brunProfond;
-    return GestureDetector(
-      onTap: syncEnCours ? null : _lancerSynchronisation,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: Theme.of(context).dividerColor.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(estEnLigne ? Icons.wifi : Icons.wifi_off,
-                size: 13,
-                color: estEnLigne ? EnCheckColors.succes : EnCheckColors.erreur),
-            const SizedBox(width: 5),
-            if (syncEnCours)
-              const SizedBox(
-                  width: 11,
-                  height: 11,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: EnCheckColors.terreChaude))
-            else
-              Text(
-                pointagesEnAttente > 0
-                    ? '$pointagesEnAttente en attente'
-                    : 'Sync',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: couleurTexte),
-              ),
-          ],
-        ),
-      ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ConnectivityService.etatEnLigne,
+      builder: (context, enLigne, _) {
+        final String texte;
+        final Color couleurIcone;
+        if (syncEnCours) {
+          texte = 'Envoi en cours…';
+          couleurIcone = EnCheckColors.terreChaude;
+        } else if (!enLigne) {
+          texte = pointagesEnAttente > 0
+              ? 'Hors ligne · $pointagesEnAttente en attente d\'envoi'
+              : 'Hors ligne';
+          couleurIcone = EnCheckColors.erreur;
+        } else if (pointagesEnAttente > 0) {
+          texte = pointagesEnAttente > 1
+              ? '$pointagesEnAttente pointages en attente'
+              : '$pointagesEnAttente pointage en attente';
+          couleurIcone = EnCheckColors.terreChaude;
+        } else {
+          texte = 'À jour';
+          couleurIcone = EnCheckColors.succes;
+        }
+        return GestureDetector(
+          onTap: syncEnCours ? null : _lancerSynchronisation,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Theme.of(context).dividerColor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(enLigne ? Icons.wifi : Icons.wifi_off,
+                    size: 13, color: couleurIcone),
+                const SizedBox(width: 5),
+                if (syncEnCours)
+                  const SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: EnCheckColors.terreChaude))
+                else
+                  Text(
+                    texte,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: couleurTexte),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
