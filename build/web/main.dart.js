@@ -12501,52 +12501,50 @@ _.CW=r
 _.cx=s
 _.cy=a0
 _.db=a1},
-bi7(a8,a9,b0,b1,b2){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3=B.d.cA(b0/796,1,1.22),a4=34*b2,a5=Math.max(37*a3,a4),a6=Math.max(40*a3,18+22*b2),a7=Math.max(30,a4)
-a4=a9?10*a3:0
-s=a9?Math.max(60*a3,48*b2):0
-r=48*b2
-q=Math.max(131*a3,83+r)
-p=65*b2
-o=Math.max(90*a3,25+p)
-n=a8?12*a3:0
-m=a8?Math.max(50*a3,44*b2):0
+bi7(a7,a8,a9,b0,b1){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2=B.d.cA(a9/796,1,1.22),a3=34*b1,a4=Math.max(37*a2,a3),a5=Math.max(40*a2,18+22*b1),a6=Math.max(30,a3)
+a3=a8?10*a2:0
+s=a8?Math.max(60*a2,48*b1):0
+r=48*b1
+q=Math.max(131*a2,83+r)
+p=65*b1
+o=Math.max(90*a2,25+p)
+n=a7?12*a2:0
+m=a7?Math.max(50*a2,44*b1):0
 l=t.N
 k=t.i
-j=A.I(["haut",21*a3,"gSalut",23*a3,"salutation",a5+a6,"gAlerte",a4,"alerte",s,"cartes",q,"gJour",18*a3,"jour",o,"gActionBorne",n,"actionBorne",m,"gNav",12*a3],l,k)
-a4=a9?7:0
-s=a9?Math.max(52,r):0
+j=A.I(["haut",21*a2,"gSalut",23*a2,"salutation",a4+a5,"gAlerte",a3,"alerte",s,"cartes",q,"gJour",18*a2,"jour",o,"gActionBorne",n,"actionBorne",m,"gNav",12*a2],l,k)
+a3=a8?7:0
+s=a8?Math.max(52,r):0
 r=Math.max(104,62+r)
-q=a8?8:0
-o=a8?Math.max(44,44*b2):0
-i=A.I(["haut",10,"gSalut",12,"salutation",a7+a6,"gAlerte",a4,"alerte",s,"cartes",r,"gJour",10,"jour",16+p,"gActionBorne",q,"actionBorne",o,"gNav",8],l,k)
+q=a7?8:0
+o=a7?Math.max(44,44*b1):0
+i=A.I(["haut",10,"gSalut",12,"salutation",a6+a5,"gAlerte",a3,"alerte",s,"cartes",r,"gJour",10,"jour",16+p,"gActionBorne",q,"actionBorne",o,"gNav",8],l,k)
 h=new A.aD4(j)
-if(b1<=420)g=20
-else g=b1<=900?24:36
-f=B.d.cA(Math.max(1,b1-g*2)*9/16,170,300)+40
-e=b0-h.$0()-f
-if(e>0){d=B.b.oG(B.ua,0,new A.aD2(j))
-if(d>0)for(c=0;c<6;++c){b=B.ua[c]
-a4=j.h(0,b)
-a4.toString
-s=j.h(0,b)
+g=B.d.cA(Math.max(1,b0-40)*9/16,170,300)+40
+f=a9-h.$0()-g
+if(f>0){e=B.b.oG(B.ua,0,new A.aD2(j))
+if(e>0)for(d=0;d<6;++d){c=B.ua[d]
+a3=j.h(0,c)
+a3.toString
+s=j.h(0,c)
 s.toString
-j.n(0,b,a4+e*s/d)}}else{a4=A.y(l,k)
+j.n(0,c,a3+f*s/e)}}else{a3=A.y(l,k)
 for(s=A.r(j).i("cr<1>"),r=new A.cr(j,j.r,j.e,s);r.v();){q=r.d
 p=j.h(0,q)
 p.toString
 o=i.h(0,q)
 o.toString
-a4.n(0,q,Math.max(0,p-o))}a=new A.bE(a4,a4.$ti.i("bE<2>")).oG(0,0,new A.aD3())
-a0=a<=0?0:Math.min(1,-e/a)
+a3.n(0,q,Math.max(0,p-o))}b=new A.bE(a3,a3.$ti.i("bE<2>")).oG(0,0,new A.aD3())
+a=b<=0?0:Math.min(1,-f/b)
 for(s=new A.cr(j,j.r,j.e,s);s.v();){r=s.d
 q=j.h(0,r)
 q.toString
-p=a4.h(0,r)
+p=a3.h(0,r)
 p.toString
-j.n(0,r,q-p*a0)}}a1=h.$0()+f
-a2=a1>b0&&a1>0?Math.max(0.1,b0/a1):1
-j.n(0,"entete",f)
-return new A.aD1(j,g,a1,a2)},
+j.n(0,r,q-p*a)}}a0=h.$0()+g
+a1=a0>a9&&a0>0?Math.max(0.1,a9/a0):1
+j.n(0,"entete",g)
+return new A.aD1(j,20,a0,a1)},
 PF:function PF(a,b,c,d,e,f,g,h){var _=this
 _.c=a
 _.d=b
