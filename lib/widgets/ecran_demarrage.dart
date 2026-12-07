@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ class EcranDemarrage extends StatefulWidget {
     this.chargementLong = false,
     this.superpose = false,
     this.statique = false,
+    this.maintien = const Duration(milliseconds: 2000),
     this.onAnimationComplete,
   });
 
@@ -23,6 +25,10 @@ class EcranDemarrage extends StatefulWidget {
   /// Écran d'attente avec le visuel seul, utilisé après l'animation de démarrage.
   final bool statique;
 
+  /// Temps de maintien après l'animation : le temps de voir et lire le visuel
+  /// avant de passer à l'app (demande du 7/12 : « retarde le un peu »).
+  final Duration maintien;
+
   final VoidCallback? onAnimationComplete;
 
   @override
@@ -32,6 +38,9 @@ class EcranDemarrage extends StatefulWidget {
 class _EcranDemarrageState extends State<EcranDemarrage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Timer? _timerMaintien;
+  Timer? _timerSortie;
+  bool _maintienFini = false;
 
   @override
   void initState() {
@@ -50,13 +59,25 @@ class _EcranDemarrageState extends State<EcranDemarrage>
   }
 
   void _onAnimationStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) {
+    if (status != AnimationStatus.completed) return;
+    if (widget.maintien <= Duration.zero) {
       widget.onAnimationComplete?.call();
+      return;
     }
+    // Le visuel reste affiché le temps de le lire, puis sort en fondu.
+    _timerMaintien = Timer(widget.maintien, () {
+      if (!mounted) return;
+      setState(() => _maintienFini = true);
+      _timerSortie = Timer(const Duration(milliseconds: 260), () {
+        if (mounted) widget.onAnimationComplete?.call();
+      });
+    });
   }
 
   @override
   void dispose() {
+    _timerMaintien?.cancel();
+    _timerSortie?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -93,13 +114,12 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                     ? 1.0
                     : Curves.easeOutCubic.transform(((t - .10) / .55).clamp(0.0, 1.0).toDouble());
                 final contact = reduceMotion ? 0.0 : ((t - .30) / .14).clamp(0.0, 1.0).toDouble();
-                final sortie = widget.superpose &&
-                    !reduceMotion &&
-                    !widget.statique
-                    ? (1 - ((t - .78) / .22).clamp(0.0, 1.0)).toDouble()
-                    : 1.0;
-                return Opacity(
-                  opacity: sortie,
+                // Sortie : en surimpression, le fondu ne se joue qu'à la fin
+                // du maintien — le visuel reste lisible tout le temps voulu.
+                final opaciteSortie = widget.superpose && _maintienFini ? 0.0 : 1.0;
+                return AnimatedOpacity(
+                  opacity: opaciteSortie,
+                  duration: const Duration(milliseconds: 250),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                   children: [
