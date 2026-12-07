@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// Splash Flutter léger : un seul mouvement, sans dépendance ni attente imposée.
+/// Le visuel est la scène choisie le 7/12 : à gauche les mauvaises pratiques
+/// (cahier papier, messagerie) épinglées en rouge, à droite la borne En-Check
+/// épinglée en verte.
 class EcranDemarrage extends StatefulWidget {
   const EcranDemarrage({
     super.key,
@@ -13,10 +16,13 @@ class EcranDemarrage extends StatefulWidget {
   });
 
   final bool chargementLong;
+
   /// Quand l'app est prête, le splash devient une surimpression non bloquante.
   final bool superpose;
-  /// Écran d'attente avec logo seul, utilisé après l'animation de démarrage.
+
+  /// Écran d'attente avec le visuel seul, utilisé après l'animation de démarrage.
   final bool statique;
+
   final VoidCallback? onAnimationComplete;
 
   @override
@@ -71,21 +77,22 @@ class _EcranDemarrageState extends State<EcranDemarrage>
           child: Center(
           child: LayoutBuilder(builder: (context, constraints) {
             final compact = constraints.maxWidth < 360 || constraints.maxHeight < 560;
-            final logoSize = math.min(compact ? 112.0 : 138.0,
-                constraints.maxWidth * .38).toDouble();
+            // Le visuel reste entier : on borne sa largeur ET sa hauteur pour
+            // ne jamais déborder, même sur les petits écrans.
+            final imageW = math
+                .min(
+                  math.min(420.0, constraints.maxWidth - 32),
+                  (constraints.maxHeight - (compact ? 150 : 190)).clamp(180.0, 420.0),
+                )
+                .toDouble();
             return AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
                 final t = reduceMotion || widget.statique ? 1.0 : _controller.value;
-                final meet = Curves.easeInOutCubic.transform(
-                    ((t - .08) / .55).clamp(0.0, 1.0).toDouble());
                 final reveal = reduceMotion
                     ? 1.0
-                    : Curves.easeOutCubic.transform(((t - .66) / .34).clamp(0.0, 1.0).toDouble());
-                final handsOpacity = reduceMotion
-                    ? 0.0
-                    : (1 - Curves.easeIn.transform(((t - .72) / .24).clamp(0.0, 1.0).toDouble()));
-                final contact = reduceMotion ? 0.0 : ((t - .56) / .12).clamp(0.0, 1.0).toDouble();
+                    : Curves.easeOutCubic.transform(((t - .10) / .55).clamp(0.0, 1.0).toDouble());
+                final contact = reduceMotion ? 0.0 : ((t - .30) / .14).clamp(0.0, 1.0).toDouble();
                 final sortie = widget.superpose &&
                     !reduceMotion &&
                     !widget.statique
@@ -96,46 +103,42 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                   children: [
+                    // La scène choisie : mauvaises pratiques (rouge) à gauche,
+                    // borne En-Check (verte) à droite.
                     SizedBox(
-                      width: math.min(310.0, constraints.maxWidth - 32).toDouble(),
-                      height: compact ? 155 : 188,
+                      width: imageW,
+                      height: imageW,
                       child: Stack(alignment: Alignment.center, children: [
                         if (contact > 0 && contact < 1)
                           Container(
-                            width: 44 + 50 * contact,
-                            height: 44 + 50 * contact,
+                            width: imageW + 26 * (1 - contact),
+                            height: imageW + 26 * (1 - contact),
                             decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: accent.withOpacity((1-contact)*.46), width: 2),
+                              borderRadius: BorderRadius.circular(26),
+                              border: Border.all(
+                                  color: accent.withOpacity((1 - contact) * .40), width: 2),
                             ),
                           ),
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _HighFivePainter(
-                              progress: meet,
-                              opacity: handsOpacity,
-                              color: dark ? const Color(0xFFD6C8A8) : const Color(0xFF806A4F),
-                            ),
-                          ),
-                        ),
                         Opacity(
                           opacity: reveal,
                           child: Transform.translate(
                             offset: Offset(0, 10 * (1 - reveal)),
                             child: Container(
-                              width: logoSize,
-                              height: logoSize,
-                              padding: const EdgeInsets.all(9),
                               decoration: BoxDecoration(
-                                color: dark ? const Color(0xFF1D1E1C) : Colors.white,
-                                shape: BoxShape.circle,
+                                borderRadius: BorderRadius.circular(18),
                                 boxShadow: [BoxShadow(
-                                  color: accent.withOpacity(dark ? .2 : .12),
-                                  blurRadius: 30,
-                                  spreadRadius: 2,
+                                  color: accent.withOpacity(dark ? .22 : .13),
+                                  blurRadius: 26,
+                                  spreadRadius: 1,
                                 )],
                               ),
-                              child: Image.asset('assets/logo_encheck.png', fit: BoxFit.contain),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: Image.asset(
+                                  'assets/images/loading_comparatif.jpg',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -171,75 +174,4 @@ class _EcranDemarrageState extends State<EcranDemarrage>
       ),
     );
   }
-}
-
-/// Deux silhouettes stylisées en tracés vectoriels, dessinées dans l'espace local.
-class _HighFivePainter extends CustomPainter {
-  const _HighFivePainter({required this.progress, required this.opacity, required this.color});
-  final double progress;
-  final double opacity;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (opacity <= 0) return;
-    final p = Curves.easeInOutCubic.transform(progress);
-    final center = size.width / 2;
-    final y = size.height * .49;
-    final reach = size.width * .187 * p;
-    final squeeze = progress > .88 ? 1 - .035 * ((progress - .88) / .12) : 1.0;
-    final paint = Paint()
-      ..color = color.withOpacity(opacity)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 13 * (size.width / 310).clamp(.78, 1.1).toDouble()
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.save();
-    canvas.translate(center, y);
-    canvas.scale(squeeze, squeeze);
-    final left = Path()
-      ..moveTo(-size.width * .53 + reach * .28, 35)
-      ..cubicTo(-size.width * .39, 31, -size.width * .31, 12, -reach - 10, 1)
-      ..cubicTo(-reach - 5, -5, -reach + 2, -18, -reach + 7, -31)
-      ..lineTo(-reach + 9, -49)
-      ..cubicTo(-reach + 10, -57, -reach + 22, -57, -reach + 22, -48)
-      ..lineTo(-reach + 23, -35)
-      ..lineTo(-reach + 29, -50)
-      ..cubicTo(-reach + 32, -58, -reach + 44, -55, -reach + 42, -46)
-      ..lineTo(-reach + 39, -31)
-      ..lineTo(-reach + 49, -43)
-      ..cubicTo(-reach + 54, -49, -reach + 64, -43, -reach + 58, -35)
-      ..lineTo(-reach + 44, -17)
-      ..cubicTo(-reach + 31, -4, -reach + 25, 7, -reach + 27, 17)
-      ..lineTo(-size.width * .20, 42);
-    final right = Path()
-      ..moveTo(size.width * .53 - reach * .28, 35)
-      ..cubicTo(size.width * .39, 31, size.width * .31, 12, reach + 10, 1)
-      ..cubicTo(reach + 5, -5, reach - 2, -18, reach - 7, -31)
-      ..lineTo(reach - 9, -49)
-      ..cubicTo(reach - 10, -57, reach - 22, -57, reach - 22, -48)
-      ..lineTo(reach - 23, -35)
-      ..lineTo(reach - 29, -50)
-      ..cubicTo(reach - 32, -58, reach - 44, -55, reach - 42, -46)
-      ..lineTo(reach - 39, -31)
-      ..lineTo(reach - 49, -43)
-      ..cubicTo(reach - 54, -49, reach - 64, -43, reach - 58, -35)
-      ..lineTo(reach - 44, -17)
-      ..cubicTo(reach - 31, -4, reach - 25, 7, reach - 27, 17)
-      ..lineTo(size.width * .20, 42);
-    final depart = size.width * .34 * (1 - p);
-    canvas.save();
-    canvas.translate(-depart, 0);
-    canvas.drawPath(left, paint);
-    canvas.restore();
-    canvas.save();
-    canvas.translate(depart, 0);
-    canvas.drawPath(right, paint);
-    canvas.restore();
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _HighFivePainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.opacity != opacity || oldDelegate.color != color;
 }
