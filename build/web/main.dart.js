@@ -12156,7 +12156,7 @@ d=A
 c="p_jeton_borne"
 b=m
 a="p_version_app"
-a0="1.0.0+d88c227"
+a0="1.0.0+5e3f446"
 a1="p_derniere_synchro"
 a2=j
 a3="p_batterie_pct"
@@ -12977,7 +12977,7 @@ return A.d(A.a_V(),$async$rU)
 case 4:a=b8
 b1=a?"attention":"ok"
 if(a)b="Nouvelle version disponible : cette tablette fait tourner l'ancien bundle (cache). Actualisez l'application."
-else b="Version en cours : 1.0.0+d88c227"+($.b_i==null?" (bundle non v\xe9rifiable)":" \u2014 bundle \xe0 jour")
+else b="Version en cours : 1.0.0+5e3f446"+($.b_i==null?" (bundle non v\xe9rifiable)":" \u2014 bundle \xe0 jour")
 J.c0(a7,"version",A.z(["etat",b1,"detail",b],a5,a5))
 p=6
 n=window.caches
@@ -61211,7 +61211,7 @@ i=f.r
 h=J.a_(i)
 if(h.h(i,"version")!=null){g=h.h(i,"version")
 i=h.h(i,"maj")!=null?" \u2014 "+A.i(h.h(i,"maj")):""
-i="Version publi\xe9e : "+A.i(g)+i}else i="Version en cours : 1.0.0+d88c227"
+i="Version publi\xe9e : "+A.i(g)+i}else i="Version en cours : 1.0.0+5e3f446"
 i=A.b([A.X(i,e,e,e,e,B.a9n,e,e,e)],n)
 if(a)B.b.L(i,A.b([B.b5,A.ie(!1,e,!0,B.a2B,e,!0,e,e,e,e,e,e,e,e,e,new A.aMa(),e,e,e,e,e,e,e)],n))
 m.push(A.aB(e,A.aZ(i,B.S,e,B.h,B.m),B.i,e,e,new A.av(l,e,j,k,e,e,B.t),e,e,e,e,B.mL,e,e,1/0))
@@ -62783,7 +62783,7 @@ m=A.X(m,j,j,j,j,B.Gj,j,j,j)
 l=k.d
 l.toString
 q.push(new A.bc(B.tx,A.bh(A.b([n,B.bc,new A.i6(1,B.c9,A.aZ(A.b([m,B.eK,A.X(A.aL(J.r(J.r(l,o.h(0,"cle")),"detail")),j,j,j,j,B.a8u,j,j,j)],r),B.S,j,B.h,B.m),j)],r),B.S,j,B.h,B.m,0),j))}}q.push(B.b5)
-q.push(A.X("Version compil\xe9e : 1.0.0+d88c227",j,j,j,j,B.aaz,j,j,j))
+q.push(A.X("Version compil\xe9e : 1.0.0+5e3f446",j,j,j,j,B.aaz,j,j,j))
 if(s)B.b.L(q,A.b([B.ag,new A.at(1/0,j,A.oa(B.Tl,j,B.acb,new A.aFX(),A.ei(j,j,B.dm,j,j,j,j,j,j,B.k,j,j,j,j,j,j,j,j,j,j)),j)],r))
 r=A.ho(A.aZ(q,B.S,j,B.h,B.H),j,j)}return A.eA(A.b([A.cJ(B.acC,j,k.e?j:k.galk(),j),A.cJ(B.GG,j,new A.aFY(a),j)],t.p),j,j,j,new A.at(420,j,r,j),j,!1,new A.bP(i,B.r),j,B.a2x)}}
 A.aFV.prototype={
@@ -62886,11 +62886,11 @@ k=A.b([new A.bz(0,B.M,A.T(B.d.ah(255*(j?0.55:1)),k.l()>>>16&255,k.l()>>>8&255,k.
 i=A.ag(999)
 g=A.cp(m,1.5)
 j=e.x
-o=A.mZ(A.aB(d,A.aB(d,A.X("Merci d'avoir choisir En-Check",d,d,d,d,A.aq(d,d,m,d,d,d,d,d,d,d,d,j?13.5:15,d,d,B.K,d,1.25,!0,d,d,d,d,d,d,d,d),B.a3,d,d),B.i,d,d,new A.av(d,d,g,i,d,d,B.t),d,d,d,d,B.QE,d,d,d),B.i,d,d,new A.av(o,d,l,n,k,d,B.t),d,d,d,d,B.QN,d,d,d),q)
+o=A.mZ(A.aB(d,A.aB(d,A.X("Merci d'avoir choisi En-Check",d,d,d,d,A.aq(d,d,m,d,d,d,d,d,d,d,d,j?13.5:15,d,d,B.K,d,1.25,!0,d,d,d,d,d,d,d,d),B.a3,d,d),B.i,d,d,new A.av(d,d,g,i,d,d,B.t),d,d,d,d,B.QE,d,d,d),B.i,d,d,new A.av(o,d,l,n,k,d,B.t),d,d,d,d,B.QN,d,d,d),q)
 r=A.mZ(A.a_D(A.X("En-Check",d,d,d,d,A.aq(d,d,m,d,d,d,d,d,d,d,d,j?30:35,d,d,B.cW,d,d,!0,d,-0.7,d,d,d,d,d,d),d,d,d),new A.o(0,7*r)),q)
 n=j?11:15
 c=c.a.c?1:0
-return A.Rh(A.aZ(A.b([h,B.dt,o,B.bQ,r,new A.at(d,n,d,d),A.Rh(A.X("Chargement\u2026",d,d,d,d,A.aq(d,d,A.T(158,m.l()>>>16&255,m.l()>>>8&255,m.l()&255),d,d,d,d,d,d,d,d,14,d,d,B.K,d,d,!0,d,d,d,d,d,d,d,d),d,d,d),B.a9,B.tn,c),B.dv,A.mZ(A.X("Version 1.0.0+d88c227",d,d,d,d,A.aq(d,d,A.T(B.d.ah(127.5),m.l()>>>16&255,m.l()>>>8&255,m.l()&255),d,d,d,d,d,d,d,d,10.5,d,d,d,d,d,!0,d,d,d,d,d,d,d,d),d,d,d),q*0.55)],t.p),B.o,d,B.h,B.H),B.a9,B.hI,p)},
+return A.Rh(A.aZ(A.b([h,B.dt,o,B.bQ,r,new A.at(d,n,d,d),A.Rh(A.X("Chargement\u2026",d,d,d,d,A.aq(d,d,A.T(158,m.l()>>>16&255,m.l()>>>8&255,m.l()&255),d,d,d,d,d,d,d,d,14,d,d,B.K,d,d,!0,d,d,d,d,d,d,d,d),d,d,d),B.a9,B.tn,c),B.dv,A.mZ(A.X("Version 1.0.0+5e3f446",d,d,d,d,A.aq(d,d,A.T(B.d.ah(127.5),m.l()>>>16&255,m.l()>>>8&255,m.l()&255),d,d,d,d,d,d,d,d,10.5,d,d,d,d,d,!0,d,d,d,d,d,d,d,d),d,d,d),q*0.55)],t.p),B.o,d,B.h,B.H),B.a9,B.hI,p)},
 $S:465}
 A.Q4.prototype={
 m(){var s=this,r=s.bF$
