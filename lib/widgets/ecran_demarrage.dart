@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import '../services/version_borne_service.dart';
 
 /// Page de chargement plein écran : une vraie page (opaque, qui couvre tout),
-/// garnie du visuel choisi le 7/12 — toute l'équipe, sereine et diverse,
-/// pointe avec la borne En-Check — avec sa légende, le titre, l'état de
-/// chargement et la version réellement compilée.
+/// dans un style brutalisme adouci — double trait de feutre (bordure +
+/// contour décalé), ombres dures, couleurs douces — avec le visuel choisi
+/// le 7/12 (toute l'équipe, sereine et diverse, avec la borne En-Check) et
+/// le message « Merci d'avoir choisir En-Check ».
 class EcranDemarrage extends StatefulWidget {
   const EcranDemarrage({
     super.key,
@@ -89,9 +90,11 @@ class _EcranDemarrageState extends State<EcranDemarrage>
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final background = dark ? const Color(0xFF121312) : const Color(0xFFF5F2E9);
-    final ink = dark ? const Color(0xFFEEEBE4) : const Color(0xFF1D1C1B);
-    final accent = const Color(0xFF3A686D);
+    // Brutalisme adouci : crème et encre, ombres dures, traits de feutre doubles.
+    final background = dark ? const Color(0xFF1B1A17) : const Color(0xFFF5F2E9);
+    final encre = dark ? const Color(0xFFF1EDE4) : const Color(0xFF1D1C1B);
+    final carte = dark ? const Color(0xFF262420) : const Color(0xFFFFFDF6);
+    final ombre = dark ? const Color(0xFF000000) : encre;
 
     return IgnorePointer(
       ignoring: widget.superpose,
@@ -109,10 +112,10 @@ class _EcranDemarrageState extends State<EcranDemarrage>
             const ratioImage = 1120 / 625;
             final imageW = math
                 .min(
-                  math.min(520.0, constraints.maxWidth - 32),
-                  (constraints.maxHeight - (compact ? 165 : 205)) * ratioImage,
+                  math.min(520.0, constraints.maxWidth - 56),
+                  (constraints.maxHeight - (compact ? 215 : 255)) * ratioImage,
                 )
-                .clamp(220.0, 520.0)
+                .clamp(210.0, 520.0)
                 .toDouble();
             final imageH = imageW / ratioImage;
             return AnimatedBuilder(
@@ -122,7 +125,6 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                 final reveal = reduceMotion
                     ? 1.0
                     : Curves.easeOutCubic.transform(((t - .10) / .55).clamp(0.0, 1.0).toDouble());
-                final contact = reduceMotion ? 0.0 : ((t - .30) / .14).clamp(0.0, 1.0).toDouble();
                 // Sortie : en fin de maintien, la page sort en fondu.
                 final opaciteSortie = widget.superpose && _maintienFini ? 0.0 : 1.0;
                 return AnimatedOpacity(
@@ -131,36 +133,37 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Le visuel choisi : toute l'équipe, sereine, avec la borne.
-                    SizedBox(
-                      width: imageW,
-                      height: imageH,
-                      child: Stack(alignment: Alignment.center, children: [
-                        if (contact > 0 && contact < 1)
-                          Container(
-                            width: imageW + 26 * (1 - contact),
-                            height: imageH + 26 * (1 - contact),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(26),
-                              border: Border.all(
-                                  color: accent.withOpacity((1 - contact) * .40), width: 2),
-                            ),
-                          ),
-                        Opacity(
-                          opacity: reveal,
-                          child: Transform.translate(
-                            offset: Offset(0, 10 * (1 - reveal)),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(18),
-                                boxShadow: [BoxShadow(
-                                  color: accent.withOpacity(dark ? .22 : .13),
-                                  blurRadius: 26,
-                                  spreadRadius: 1,
-                                )],
+                    // Le visuel dans son cadre : trait de feutre épais, second
+                    // trait décalé, ombre dure (signature brutaliste adoucie).
+                    Opacity(
+                      opacity: reveal,
+                      child: Transform.translate(
+                        offset: Offset(0, 10 * (1 - reveal)),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: carte,
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: encre, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: ombre.withOpacity(dark ? .55 : 1),
+                                offset: const Offset(7, 7),
+                                blurRadius: 0,
                               ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(18),
+                            ],
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: encre, width: 3),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: SizedBox(
+                                width: imageW,
+                                height: imageH,
                                 child: Image.asset(
                                   'assets/images/loading_equipe.jpg',
                                   fit: BoxFit.cover,
@@ -169,40 +172,65 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                             ),
                           ),
                         ),
-                      ]),
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    // Légende unique, sous le visuel.
+                    const SizedBox(height: 18),
+                    // Le message, dans sa pastille (double trait + ombre dure).
                     Opacity(
                       opacity: reveal,
-                      child: Text(
-                        'Toute l\'équipe pointe avec En-Check.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: compact ? 11.5 : 12.5,
-                          height: 1.3,
-                          fontWeight: FontWeight.w600,
-                          color: accent,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: carte,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: encre, width: 2.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: ombre.withOpacity(dark ? .55 : 1),
+                              offset: const Offset(4, 4),
+                              blurRadius: 0,
+                            ),
+                          ],
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: encre, width: 1.5),
+                          ),
+                          child: Text(
+                            'Merci d\'avoir choisir En-Check',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: compact ? 13.5 : 15,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                              color: encre,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Opacity(
                       opacity: reveal,
                       child: Transform.translate(
                         offset: Offset(0, 7 * (1 - reveal)),
                         child: Text('En-Check', style: TextStyle(
-                          color: ink, fontSize: compact ? 26 : 30,
-                          fontWeight: FontWeight.w700, letterSpacing: -.7,
+                          color: encre, fontSize: compact ? 30 : 35,
+                          fontWeight: FontWeight.w800, letterSpacing: -.7,
                         )),
                       ),
                     ),
-                    SizedBox(height: compact ? 9 : 13),
+                    SizedBox(height: compact ? 11 : 15),
                     AnimatedOpacity(
                       opacity: widget.chargementLong ? 1 : 0,
                       duration: const Duration(milliseconds: 220),
                       child: Text('Chargement…', style: TextStyle(
-                        color: ink.withOpacity(.62), fontSize: 14,
+                        color: encre.withOpacity(.62), fontSize: 14,
+                        fontWeight: FontWeight.w700,
                       )),
                     ),
                     const SizedBox(height: 4),
@@ -212,7 +240,7 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                       child: Text(
                         'Version ${VersionBorneService.versionBuild}',
                         style: TextStyle(
-                          color: ink.withOpacity(.5), fontSize: 10.5,
+                          color: encre.withOpacity(.5), fontSize: 10.5,
                         ),
                       ),
                     ),
