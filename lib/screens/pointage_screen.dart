@@ -2500,8 +2500,10 @@ class _PointageScreenState extends State<PointageScreen> {
       valueListenable: MotifService.actif,
       builder: (context, motif, _) {
         final palette = AccueilPalette.pour(motif, themeService.isDarkMode);
-        final borneVisible = (_moduleRecoFacialeActif || _kioskMode) &&
-            (!_bornePrete || _bailAlerte != null);
+        // L'icône tablette reste TOUJOURS visible en mode borne : elle
+        // devient verte quand tout est bon (état 'ok'), et change de
+        // couleur selon l'état (alerte de bail, à activer, refusée…).
+        final borneVisible = _moduleRecoFacialeActif || _kioskMode;
         final afficherActionEnrolement =
             ModePointagePolicy.afficherActionEnrolement(
           borneActive: _kioskMode,
