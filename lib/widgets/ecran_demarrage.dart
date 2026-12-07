@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Splash Flutter léger : un seul mouvement, sans dépendance ni attente imposée.
-/// Le visuel est la scène choisie le 7/12 : à gauche les mauvaises pratiques
+import '../services/version_borne_service.dart';
+
+/// Page de chargement plein écran : une vraie page (opaque, qui couvre tout),
+/// garnie de la scène choisie le 7/12 — à gauche les mauvaises pratiques
 /// (cahier papier, messagerie) épinglées en rouge, à droite la borne En-Check
-/// épinglée en verte.
+/// épinglée en verte — avec ses légendes, le titre et l'état de chargement.
 class EcranDemarrage extends StatefulWidget {
   const EcranDemarrage({
     super.key,
@@ -19,13 +21,14 @@ class EcranDemarrage extends StatefulWidget {
 
   final bool chargementLong;
 
-  /// Quand l'app est prête, le splash devient une surimpression non bloquante.
+  /// Quand l'app est prête derrière, la page reste opaque et sort en fondu
+  /// (une page, jamais une surimpression transparente).
   final bool superpose;
 
-  /// Écran d'attente avec le visuel seul, utilisé après l'animation de démarrage.
+  /// Page d'attente sans animation d'entrée, utilisé pendant le chargement.
   final bool statique;
 
-  /// Temps de maintien après l'animation : le temps de voir et lire le visuel
+  /// Temps de maintien après l'animation : le temps de voir et lire la page
   /// avant de passer à l'app (demande du 7/12 : « retarde le un peu »).
   final Duration maintien;
 
@@ -64,7 +67,7 @@ class _EcranDemarrageState extends State<EcranDemarrage>
       widget.onAnimationComplete?.call();
       return;
     }
-    // Le visuel reste affiché le temps de le lire, puis sort en fondu.
+    // La page reste affichée le temps de la lire, puis sort en fondu.
     _timerMaintien = Timer(widget.maintien, () {
       if (!mounted) return;
       setState(() => _maintienFini = true);
@@ -89,11 +92,15 @@ class _EcranDemarrageState extends State<EcranDemarrage>
     final background = dark ? const Color(0xFF121312) : const Color(0xFFF5F2E9);
     final ink = dark ? const Color(0xFFEEEBE4) : const Color(0xFF1D1C1B);
     final accent = const Color(0xFF3A686D);
+    final rouge = const Color(0xFFB3261E);
+    final vert = const Color(0xFF2E7D32);
 
     return IgnorePointer(
       ignoring: widget.superpose,
       child: Scaffold(
-        backgroundColor: widget.superpose ? Colors.transparent : background,
+        // Une VRAIE page : opaque dans tous les cas (la sortie se fait en
+        // fondu, jamais en découvrant l'app derrière pendant le chargement).
+        backgroundColor: background,
         body: SafeArea(
           child: Center(
           child: LayoutBuilder(builder: (context, constraints) {
@@ -102,8 +109,8 @@ class _EcranDemarrageState extends State<EcranDemarrage>
             // ne jamais déborder, même sur les petits écrans.
             final imageW = math
                 .min(
-                  math.min(420.0, constraints.maxWidth - 32),
-                  (constraints.maxHeight - (compact ? 150 : 190)).clamp(180.0, 420.0),
+                  math.min(430.0, constraints.maxWidth - 32),
+                  (constraints.maxHeight - (compact ? 215 : 265)).clamp(170.0, 430.0),
                 )
                 .toDouble();
             return AnimatedBuilder(
@@ -114,8 +121,7 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                     ? 1.0
                     : Curves.easeOutCubic.transform(((t - .10) / .55).clamp(0.0, 1.0).toDouble());
                 final contact = reduceMotion ? 0.0 : ((t - .30) / .14).clamp(0.0, 1.0).toDouble();
-                // Sortie : en surimpression, le fondu ne se joue qu'à la fin
-                // du maintien — le visuel reste lisible tout le temps voulu.
+                // Sortie : en fin de maintien, la page sort en fondu.
                 final opaciteSortie = widget.superpose && _maintienFini ? 0.0 : 1.0;
                 return AnimatedOpacity(
                   opacity: opaciteSortie,
@@ -164,7 +170,64 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                         ),
                       ]),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
+                    // Les légendes « épinglées », sous chaque côté de la scène.
+                    Opacity(
+                      opacity: reveal,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: math.max(16.0, (constraints.maxWidth - imageW) / 2)
+                                .toDouble()),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.close, size: 13, color: rouge),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Mauvaise pratique — cahier et messagerie',
+                                      style: TextStyle(
+                                        fontSize: compact ? 10.5 : 11.5,
+                                        height: 1.3,
+                                        fontWeight: FontWeight.w700,
+                                        color: rouge,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check, size: 13, color: vert),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'Bonne pratique — borne En-Check',
+                                      style: TextStyle(
+                                        fontSize: compact ? 10.5 : 11.5,
+                                        height: 1.3,
+                                        fontWeight: FontWeight.w700,
+                                        color: vert,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Opacity(
                       opacity: reveal,
                       child: Transform.translate(
@@ -175,13 +238,24 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                         )),
                       ),
                     ),
-                    SizedBox(height: compact ? 11 : 16),
+                    SizedBox(height: compact ? 9 : 13),
                     AnimatedOpacity(
                       opacity: widget.chargementLong ? 1 : 0,
                       duration: const Duration(milliseconds: 220),
                       child: Text('Chargement…', style: TextStyle(
                         color: ink.withOpacity(.62), fontSize: 14,
                       )),
+                    ),
+                    const SizedBox(height: 4),
+                    // État honnête : la version réellement compilée dans l'app.
+                    Opacity(
+                      opacity: reveal * .55,
+                      child: Text(
+                        'Version ${VersionBorneService.versionBuild}',
+                        style: TextStyle(
+                          color: ink.withOpacity(.5), fontSize: 10.5,
+                        ),
+                      ),
                     ),
                   ],
                   ),
