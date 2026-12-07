@@ -9,7 +9,7 @@ import '../services/version_borne_service.dart';
 /// dans un style brutalisme adouci — double trait de feutre (bordure +
 /// contour décalé), ombres dures, couleurs douces — avec le visuel choisi
 /// le 7/12 (toute l'équipe, sereine et diverse, avec la borne En-Check) et
-/// le message « Merci d'avoir choisir En-Check ».
+/// le message « Merci d'avoir choisi En-Check ».
 class EcranDemarrage extends StatefulWidget {
   const EcranDemarrage({
     super.key,
@@ -201,7 +201,7 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                             border: Border.all(color: encre, width: 1.5),
                           ),
                           child: Text(
-                            'Merci d\'avoir choisir En-Check',
+                            'Merci d\'avoir choisi En-Check',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: compact ? 13.5 : 15,
