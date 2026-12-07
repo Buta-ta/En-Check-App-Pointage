@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import '../services/version_borne_service.dart';
 
 /// Page de chargement plein écran : une vraie page (opaque, qui couvre tout),
-/// garnie de la scène choisie le 7/12 — à gauche les mauvaises pratiques
-/// (cahier papier, messagerie) épinglées en rouge, à droite la borne En-Check
-/// épinglée en verte — avec ses légendes, le titre et l'état de chargement.
+/// garnie du visuel choisi le 7/12 — toute l'équipe, sereine et diverse,
+/// pointe avec la borne En-Check — avec sa légende, le titre, l'état de
+/// chargement et la version réellement compilée.
 class EcranDemarrage extends StatefulWidget {
   const EcranDemarrage({
     super.key,
@@ -92,8 +92,6 @@ class _EcranDemarrageState extends State<EcranDemarrage>
     final background = dark ? const Color(0xFF121312) : const Color(0xFFF5F2E9);
     final ink = dark ? const Color(0xFFEEEBE4) : const Color(0xFF1D1C1B);
     final accent = const Color(0xFF3A686D);
-    final rouge = const Color(0xFFB3261E);
-    final vert = const Color(0xFF2E7D32);
 
     return IgnorePointer(
       ignoring: widget.superpose,
@@ -106,13 +104,17 @@ class _EcranDemarrageState extends State<EcranDemarrage>
           child: LayoutBuilder(builder: (context, constraints) {
             final compact = constraints.maxWidth < 360 || constraints.maxHeight < 560;
             // Le visuel reste entier : on borne sa largeur ET sa hauteur pour
-            // ne jamais déborder, même sur les petits écrans.
+            // ne jamais déborder, même sur les petits écrans. L'image choisie
+            // est en format paysage (1120×625).
+            const ratioImage = 1120 / 625;
             final imageW = math
                 .min(
-                  math.min(430.0, constraints.maxWidth - 32),
-                  (constraints.maxHeight - (compact ? 215 : 265)).clamp(170.0, 430.0),
+                  math.min(520.0, constraints.maxWidth - 32),
+                  (constraints.maxHeight - (compact ? 165 : 205)) * ratioImage,
                 )
+                .clamp(220.0, 520.0)
                 .toDouble();
+            final imageH = imageW / ratioImage;
             return AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
@@ -129,16 +131,15 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                   children: [
-                    // La scène choisie : mauvaises pratiques (rouge) à gauche,
-                    // borne En-Check (verte) à droite.
+                    // Le visuel choisi : toute l'équipe, sereine, avec la borne.
                     SizedBox(
                       width: imageW,
-                      height: imageW,
+                      height: imageH,
                       child: Stack(alignment: Alignment.center, children: [
                         if (contact > 0 && contact < 1)
                           Container(
                             width: imageW + 26 * (1 - contact),
-                            height: imageW + 26 * (1 - contact),
+                            height: imageH + 26 * (1 - contact),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(26),
                               border: Border.all(
@@ -161,7 +162,7 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(18),
                                 child: Image.asset(
-                                  'assets/images/loading_comparatif.jpg',
+                                  'assets/images/loading_equipe.jpg',
                                   fit: BoxFit.cover,
                                 ),
                               ),
@@ -171,59 +172,17 @@ class _EcranDemarrageState extends State<EcranDemarrage>
                       ]),
                     ),
                     const SizedBox(height: 10),
-                    // Les légendes « épinglées », sous chaque côté de la scène.
+                    // Légende unique, sous le visuel.
                     Opacity(
                       opacity: reveal,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: math.max(16.0, (constraints.maxWidth - imageW) / 2)
-                                .toDouble()),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.close, size: 13, color: rouge),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      'Mauvaise pratique — cahier et messagerie',
-                                      style: TextStyle(
-                                        fontSize: compact ? 10.5 : 11.5,
-                                        height: 1.3,
-                                        fontWeight: FontWeight.w700,
-                                        color: rouge,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check, size: 13, color: vert),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      'Bonne pratique — borne En-Check',
-                                      style: TextStyle(
-                                        fontSize: compact ? 10.5 : 11.5,
-                                        height: 1.3,
-                                        fontWeight: FontWeight.w700,
-                                        color: vert,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                      child: Text(
+                        'Toute l\'équipe pointe avec En-Check.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 11.5 : 12.5,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
                         ),
                       ),
                     ),
