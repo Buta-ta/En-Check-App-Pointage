@@ -54,6 +54,7 @@ flutter:
   assets:
     - assets/icon/icon.png
     - assets/logo_encheck.png   # ⭐ Vrai logo En-Check (en-tête)
+    - assets/images/loading_comparatif.jpg  # Visuel page de chargement (choisi le 7/12)
     - assets/models/          # ← Dossier pour le modèle IA
     - assets/motifs/          # 🧵 Étoffes culturelles (Adinkra par défaut)
     - assets/motifs/frises/   # Crops légers d'une rangée pour l'accueil
