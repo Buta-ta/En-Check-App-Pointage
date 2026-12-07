@@ -23,20 +23,21 @@
 </head>
 <body>
   <!--
-    Fallback HTML affiché pendant le téléchargement du moteur Flutter.
-    Il n'affiche volontairement aucune progression en pourcentage : la vraie
-    animation de démarrage (high-five + logo) prend le relais dès le premier
-    rendu Flutter.
+    Page de chargement HTML, affichée avant le premier rendu Flutter.
+    Même visuel et même style que la page de chargement Flutter qui prend
+    le relais (brutalisme adouci, double trait de feutre).
   -->
   <div id="encheck-splash" role="status" aria-label="Démarrage de l’application">
-    <img
-      class="encheck-splash-logo"
-      src="assets/assets/logo_encheck.png"
-      alt=""
-      aria-hidden="true"
-    >
+    <div class="encheck-splash-cadre">
+      <img
+        class="encheck-splash-image"
+        src="assets/assets/images/loading_equipe.jpg"
+        alt=""
+        aria-hidden="true"
+      >
+    </div>
     <div class="encheck-splash-marque">En-Check</div>
-    <div class="encheck-splash-soustitre">Pointage</div>
+    <div class="encheck-splash-merci">Merci d’avoir choisir En-Check</div>
     <div class="encheck-splash-chargement" aria-hidden="true">
       <span></span><span></span><span></span>
     </div>

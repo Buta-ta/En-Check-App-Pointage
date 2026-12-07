@@ -1,7 +1,8 @@
 /*
- * Écran HTML de secours, affiché uniquement avant le premier rendu Flutter.
- * La progression chiffrée a été retirée : le splash Flutter animé prend le
- * relais dès que son premier frame est peint.
+ * Écran de démarrage HTML (affiché avant le premier rendu Flutter, puis le
+ * relais est pris par la page de chargement Flutter, même style).
+ * Style : brutalisme adouci — traits de feutre doubles (bordure + contour
+ * décalé), ombres dures, couleurs douces, coins ronds.
  */
 html,
 body {
@@ -21,66 +22,90 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  box-sizing: border-box;
   background-color: #f5f2e9;
-  opacity: 1;
-  transition: opacity 0.45s ease-out;
+  transition: opacity 0.45s ease;
 }
 
-#encheck-splash .encheck-splash-logo {
+/* Le visuel dans son cadre : trait de feutre épais + second trait décalé. */
+#encheck-splash .encheck-splash-cadre {
+  border: 3px solid #1d1c1b;
+  border-radius: 22px;
+  box-shadow: 7px 7px 0 #1d1c1b;
+  outline: 2px solid #1d1c1b;
+  outline-offset: 6px;
+  background-color: #fffdf6;
+  line-height: 0;
+  max-width: min(560px, 86vw);
+}
+
+#encheck-splash .encheck-splash-image {
   display: block;
-  width: 92px;
-  height: 92px;
-  padding: 8px;
-  object-fit: contain;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 8px 30px rgba(58, 104, 109, 0.14);
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  border: 3px solid #1d1c1b;
+  box-sizing: border-box;
 }
 
 #encheck-splash .encheck-splash-marque {
-  margin-top: 18px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
   color: #1d1c1b;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.7px;
 }
 
-#encheck-splash .encheck-splash-soustitre {
-  margin-top: 5px;
-  color: #4d4d4e;
-  font-size: 12px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+/* Le message, dans sa pastille : double trait de feutre + ombre dure. */
+#encheck-splash .encheck-splash-merci {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1d1c1b;
+  background-color: #fffdf6;
+  border: 2.5px solid #1d1c1b;
+  border-radius: 999px;
+  box-shadow: 4px 4px 0 #1d1c1b;
+  outline: 1.5px solid #1d1c1b;
+  outline-offset: 4px;
+  padding: 10px 20px;
+  text-align: center;
+  max-width: 86vw;
+  box-sizing: border-box;
 }
 
 #encheck-splash .encheck-splash-chargement {
   display: flex;
+  gap: 9px;
   align-items: center;
-  gap: 7px;
-  height: 12px;
-  margin-top: 30px;
 }
 
+/* Petits blocs « feutre » qui sautent. */
 #encheck-splash .encheck-splash-chargement span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #3a686d;
-  animation: encheck-point 0.9s ease-in-out infinite alternate;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #1d1c1b;
+  border-radius: 4px;
+  background-color: #a7c4c0;
+  animation: encheck-point 0.9s ease-in-out infinite;
 }
 
 #encheck-splash .encheck-splash-chargement span:nth-child(2) {
   animation-delay: 0.15s;
+  background-color: #f2e2b3;
 }
 
 #encheck-splash .encheck-splash-chargement span:nth-child(3) {
   animation-delay: 0.3s;
+  background-color: #e8b4a2;
 }
 
 #encheck-splash .encheck-splash-message {
-  margin-top: 10px;
-  color: #4d4d4e;
   font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #1d1c1b;
+  opacity: 0.75;
 }
 
 #encheck-splash.encheck-splash-sortie {
@@ -89,24 +114,29 @@ body {
 }
 
 @keyframes encheck-point {
-  from { opacity: 0.35; transform: translateY(0); }
-  to { opacity: 1; transform: translateY(-4px); }
+  from { opacity: 0.55; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(-5px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #encheck-splash .encheck-splash-chargement span {
     animation: none;
-    opacity: 0.7;
+    opacity: 0.75;
   }
 }
 
-@media (max-width: 360px) {
-  #encheck-splash .encheck-splash-logo {
-    width: 78px;
-    height: 78px;
+@media (max-width: 420px) {
+  #encheck-splash {
+    gap: 15px;
+    padding: 18px;
   }
 
   #encheck-splash .encheck-splash-marque {
-    font-size: 25px;
+    font-size: 28px;
+  }
+
+  #encheck-splash .encheck-splash-merci {
+    font-size: 13.5px;
+    padding: 9px 16px;
   }
 }
