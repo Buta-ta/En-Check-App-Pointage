@@ -35,6 +35,7 @@ import '../widgets/carte_annonces_accueil.dart';
 import '../widgets/diagnostic_borne_dialog.dart';
 import '../widgets/supervision_borne_dialog.dart';
 import '../services/version_borne_service.dart';
+import '../services/rapport_borne_service.dart';
 import '../widgets/ecran_enrolement_borne.dart';
 import '../widgets/selection_mode_pointage.dart';
 import '../services/appareil_service.dart';
@@ -292,6 +293,10 @@ class _PointageScreenState extends State<PointageScreen> {
     // Référence de version : la signature du bundle servi au démarrage sert
     // de base à la détection de « nouvelle version disponible ».
     VersionBorneService.capturerReference();
+    // Rapport périodique de l'état de la borne (supervision côté gérant) :
+    // un tout petit envoi toutes les 5 min, uniquement si la borne est
+    // authentifiée.
+    RapportBorneService.demarrer();
     WidgetsBinding.instance.addPostFrameCallback((_) => _verifierTutoriel());
   }
 
@@ -310,6 +315,7 @@ class _PointageScreenState extends State<PointageScreen> {
   @override
   void dispose() {
     ConnectivityService.etatEnLigne.removeListener(_surChangementReseau);
+    RapportBorneService.arreter();
     _timerBail?.cancel();
     _timer?.cancel();
     _timerPauses?.cancel();
@@ -3519,6 +3525,9 @@ class _PointageScreenState extends State<PointageScreen> {
                         });
                       }
                       await _chargerEtatBail();
+                      // La borne est activée : premier rapport d'état immédiat
+                      // (la supervision la voit tout de suite).
+                      RapportBorneService.envoyerMaintenant();
                       await _chargerTousEmbeddingsEntreprise();
                       await _detecterEmployesNonEnroles();
                     } else {

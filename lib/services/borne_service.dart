@@ -124,6 +124,12 @@ class BorneService {
     return secret != null && secret.isNotEmpty;
   }
 
+  /// Date de la dernière synchro du personnel (null si jamais synchronisé).
+  static Future<DateTime?> getDerniereSynchro() async {
+    final box = await _box();
+    return DateTime.tryParse('${box.get(_kSyncLocal) ?? ''}');
+  }
+
   /// Date d'expiration du bail courant (null si aucun bail connu).
   static Future<DateTime?> getBailExpireLe() async {
     final box = await _box();
