@@ -133,6 +133,10 @@ class _BootstrapAppState extends State<_BootstrapApp> {
               print('⚠️ FaceRecognitionService non disponible: $e');
             });
             TrustedPunchService.contacterServeur();
+            // 📡 HORS-LIGNE RENFORCÉ — à partir de maintenant, chaque retour
+            //    du réseau déclenche la synchro des files d'attente toutes
+            //    seules (pointages + pauses). L'employé n'a rien à faire.
+            SyncService.demarrerEcouteRetourReseau();
             SyncService.synchroniserAutomatique().catchError((Object e) {
               print('❌ Synchronisation de démarrage échouée: $e');
             });
