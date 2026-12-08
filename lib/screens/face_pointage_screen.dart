@@ -383,6 +383,13 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
         );
       }
 
+      // 📴 TRANSPARENCE HORS-LIGNE — l'employé doit savoir que son geste
+      //    est gardé sur l'appareil et sera envoyé plus tard : on compte
+      //    ses pointages en attente de synchronisation.
+      final enAttente =
+          (await LocalDatabase.getPointagesPendingParEmploye(emp['id']))
+              .length;
+
       setState(() {
         _pointageTermine = true;
         _pointageEnCours = false;
@@ -395,6 +402,7 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
           'employee': emp,
           'pointage_id': pointageId,
           'offline': !ConnectivityService.isOnline,
+          'en_attente': enAttente,
         };
       });
     } catch (e) {
@@ -762,6 +770,40 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
                   ],
                 ),
               ),
+              // 📴 HORS-LIGNE RENFORCÉ — la confirmation doit être honnête :
+              //    le pointage EST enregistré (gardé sur l'appareil) et sera
+              //    synchronisé dès le retour du réseau. L'employé ne doit
+              //    jamais douter que son geste est pris.
+              if (_resultats!['offline'] == true) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: EnCheckColors.orDoux.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: EnCheckColors.orDoux),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '📴 Pointage enregistré (hors ligne)',
+                        style: TextStyle(
+                            color: EnCheckColors.orDoux,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Il sera synchronisé dès le retour du réseau.'
+                        '${(_resultats!['en_attente'] as int? ?? 0) > 0 ? ' ${_resultats!['en_attente']} pointage(s) en attente de synchronisation.' : ''}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 40),
               SizedBox(
                 width: double.infinity,

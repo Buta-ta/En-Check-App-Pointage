@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'local_database.dart';
 import 'supabase_service.dart'; // ✅ Import correct
 import 'borne_service.dart'; // 🖥️ CONTRAT ÉTAPE 3 — snapshot de borne
@@ -132,10 +134,51 @@ class SyncService {
   }
 
   // ═══════════════════════════════════════════════════════════
+  // 📡 SYNCHRO AUTOMATIQUE AU RETOUR DU RÉSEAU (hors-ligne renforcé)
+  // ═══════════════════════════════════════════════════════════
+  static bool _ecouteReseauDemarree = false;
+  static bool _synchroEnCours = false;
+  static bool _relanceDemandee = false;
+  static Timer? _debounceRetourReseau;
+
+  /// Se met à l'écoute du réseau : dès que la connexion revient après une
+  /// coupure, les files d'attente (pointages + pauses) partent toutes
+  /// seules. L'employé n'a jamais à se soucier d'internet.
+  static void demarrerEcouteRetourReseau() {
+    if (_ecouteReseauDemarree) return;
+    _ecouteReseauDemarree = true;
+    bool enLignePrecedent = ConnectivityService.isOnline;
+    ConnectivityService.etatEnLigne.addListener(() {
+      final enLigne = ConnectivityService.etatEnLigne.value;
+      // On ne réagit qu'au RETOUR du réseau (false -> true).
+      if (enLigne && !enLignePrecedent) {
+        // Anti-rebond : le réseau clignote souvent juste après la
+        // reconnexion — on laisse retomber avant de lancer la synchro.
+        _debounceRetourReseau?.cancel();
+        _debounceRetourReseau = Timer(const Duration(seconds: 4), () {
+          synchroniserAutomatique().catchError((Object e) {
+            print('❌ Synchro au retour du réseau échouée: $e');
+          });
+        });
+      }
+      enLignePrecedent = enLigne;
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
   // 🔄 SYNCHRONISATION AUTOMATIQUE
   // ═══════════════════════════════════════════════════════════
   static Future<void> synchroniserAutomatique() async {
     if (!ConnectivityService.isOnline) return;
+
+    // Anti-concurrence : jamais deux synchro en parallèle (un geste
+    // utilisateur peut tomber en même temps qu'un retour de réseau).
+    // Une demande pendant une synchro est reprise dès qu'elle se termine.
+    if (_synchroEnCours) {
+      _relanceDemandee = true;
+      return;
+    }
+    _synchroEnCours = true;
 
     try {
       print('🔄 Synchronisation automatique...');
@@ -144,6 +187,14 @@ class SyncService {
       print('✅ Synchronisation terminée');
     } catch (e) {
       print('❌ Erreur synchronisation automatique: $e');
+    } finally {
+      _synchroEnCours = false;
+      if (_relanceDemandee) {
+        _relanceDemandee = false;
+        // Rejeu : une synchro a été demandée pendant celle-ci — on
+        // relance pour ne rien laisser dans les files.
+        unawaited(synchroniserAutomatique());
+      }
     }
   }
 }
