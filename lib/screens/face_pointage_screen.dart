@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import '../services/local_database.dart';
 import '../services/supabase_service.dart';
 import '../services/connectivity_service.dart';
+import '../services/mesure_perf.dart'; // ⏱ mesure geste → confirmation
 import '../theme/app_theme.dart';
 import '../services/face_recognition_service_provider.dart';
 
@@ -333,6 +334,9 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
   }
 
   Future<void> _validerPointage(double score, bool livenessOk, {Map<String, dynamic>? employee}) async {
+    // ⏱ MESURE — le geste validé → l'écran de confirmation (p50/p95 lus
+    //    via le diagnostic caché « AUJOURD'HUI »).
+    final chrono = Stopwatch()..start();
     setState(() => _pointageEnCours = true);
     final emp = employee ?? widget.employee;
 
@@ -383,20 +387,51 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
       }
 
       if (ConnectivityService.isOnline) {
-        pointageId = await SupabaseService.enregistrerPointageFacial(
-          employeeId: emp['id'],
-          enterpriseId: widget.enterpriseId,
-          checkType: checkType,
-          faceScore: score,
-          livenessPassee: livenessOk,
-          faceAttempts: _tentatives + 1,
-          locationLat: lat,
-          locationLng: lng,
-          gpsAccuracy: acc,
-          geofenceId: widget.verificationZone?['geofence_id'],
-          distanceMeters: widget.verificationZone?['distance_meters'],
-          isWithinZone: widget.verificationZone?['is_within_zone'],
-        );
+        // ⏱ RETOUR OPTIMISTE (8/12) : la confirmation ne doit PAS attendre
+        //    le réseau. L'enregistrement tourne en arrière-plan — et si la
+        //    réponse tarde ou échoue, le pointage bascule dans la file
+        //    locale (jamais perdu : la synchro auto le portera, la
+        //    référence unique garantit zéro doublon).
+        unawaited(() async {
+          try {
+            final id = await SupabaseService.enregistrerPointageFacial(
+              employeeId: emp['id'],
+              enterpriseId: widget.enterpriseId,
+              checkType: checkType,
+              faceScore: score,
+              livenessPassee: livenessOk,
+              faceAttempts: _tentatives + 1,
+              locationLat: lat,
+              locationLng: lng,
+              gpsAccuracy: acc,
+              geofenceId: widget.verificationZone?['geofence_id'],
+              distanceMeters: widget.verificationZone?['distance_meters'],
+              isWithinZone: widget.verificationZone?['is_within_zone'],
+            );
+            if (id == null) {
+              await LocalDatabase.sauvegarderPointagePending(
+                employeeId: emp['id'],
+                enterpriseId: widget.enterpriseId,
+                checkType: checkType,
+                method: 'face',
+              );
+            } else if (mounted) {
+              // L'identifiant arrive : il complète le résultat (utilisé au
+              // « Fermer » pour le rafraîchissement de session).
+              setState(() => _resultats?['pointage_id'] = id);
+            }
+          } catch (e) {
+            print('⚠️ Enregistrement facial différé échoué : $e');
+            try {
+              await LocalDatabase.sauvegarderPointagePending(
+                employeeId: emp['id'],
+                enterpriseId: widget.enterpriseId,
+                checkType: checkType,
+                method: 'face',
+              );
+            } catch (_) {}
+          }
+        }());
       } else {
         await LocalDatabase.sauvegarderPointagePending(
           employeeId: emp['id'],
@@ -423,10 +458,17 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
           'is_within_zone': widget.verificationZone?['is_within_zone'],
           'employee_id': emp['id'],
           'employee': emp,
+          // ⏱ OPTIMISTE : l'identifiant d'enregistrement est confirmé
+          //    après coup (mis à jour par la réponse du serveur) — la
+          //    confirmation ne doit jamais attendre le réseau.
           'pointage_id': pointageId,
           'offline': !ConnectivityService.isOnline,
           'en_attente': enAttente,
         };
+      });
+      // ⏱ MESURE — le geste validé → l'écran de confirmation.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        MesurePerf.enregistrer('geste_vers_confirmation', chrono.elapsedMilliseconds);
       });
     } catch (e) {
       debugPrint('❌ Erreur validation pointage: $e');

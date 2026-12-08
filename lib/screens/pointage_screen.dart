@@ -6069,6 +6069,11 @@ class _PointageScreenState extends State<PointageScreen> {
 
     try {
       String typePointage = 'in';
+      // ⏱ LATENCE (8/12) : la suggestion serveur tourne EN PARALLÈLE des
+      //    vérifications locales — les durées ne s'ajoutent pas.
+      final futureSuggestion = ConnectivityService.isOnline
+          ? SupabaseService.typeSuggere(employee['id'])
+          : Future<Map<String, dynamic>?>.value(null);
       try {
         final dernierPointage =
         await LocalDatabase.dernierPointageCombine(employee['id']);
@@ -6108,7 +6113,7 @@ class _PointageScreenState extends State<PointageScreen> {
       double? seuilPresenceHeures;
 
       if (ConnectivityService.isOnline) {
-        final suggestion = await SupabaseService.typeSuggere(employee['id']);
+        final suggestion = await futureSuggestion;
         if (suggestion != null && suggestion['ok'] == true) {
           typePointage = (suggestion['type'] as String?) ?? typePointage;
           confiance = (suggestion['confiance'] as String?) ?? 'haute';
@@ -6250,16 +6255,11 @@ class _PointageScreenState extends State<PointageScreen> {
         }
         success = true;
       } else {
-        pointageId = await GeofencingService.enregistrerPointageAvecGeo(
-          employeeId: employee['id'],
-          enterpriseId: employee['enterprise_id'],
-          checkType: typePointage,
-          method: method,
-          position: _currentPosition,
-          verificationZone: _verificationZone,
-          clientRef: intentionPartagee,
-        );
-        success = pointageId != null;
+        // ⏱ RETOUR OPTIMISTE (8/12) : la confirmation ne doit JAMAIS
+        //    attendre le réseau. L'enregistrement tourne dans la chaîne
+        //    arrière-plan ci-dessous (repli en file locale si la réponse
+        //    tarde ou échoue — jamais perdu, zéro doublon possible).
+        success = true;
       }
 
       if (success) {
@@ -6272,9 +6272,11 @@ class _PointageScreenState extends State<PointageScreen> {
               PauseService.instantDeConfiance().toIso8601String());
         }
         if (mounted) {
+          // Pas d'identifiant serveur encore : le modal se comporte comme le
+          // cas hors-ligne (pas de correction proposée depuis le modal).
           _afficherSucces(employee['first_name'], employee['last_name'],
               typePointage, estHorsLigne, employee, photoBytes,
-              attendanceId: estHorsLigne ? null : pointageId);
+              attendanceId: null);
         }
         // ⏱ RETOUR À L'ACCUEIL — mesuré sur la frame où la confirmation
         //    apparaît. Budget de la conception validée : moins de 500 ms.
@@ -6285,14 +6287,43 @@ class _PointageScreenState extends State<PointageScreen> {
               'retour_accueil_hors_attente', ecoule - attenteEmployeMs);
         });
 
-        // ⏱ RETOUR OPTIMISTE — la chaîne lourde (photo, traçabilité,
-        //    synchronisation) tourne APRÈS le retour à l'accueil : c'est elle
-        //    qui rendait le retour lent. Rien n'est perdu — chaque écriture
-        //    reste idempotente (référence unique) et un échec est signalé
-        //    dans les journaux, jamais masqué.
-        final pointageIdFinal = pointageId;
+        // ⏱ RETOUR OPTIMISTE — la chaîne lourde (ENREGISTREMENT, photo,
+        //    traçabilité, synchronisation) tourne APRÈS la confirmation :
+        //    c'est elle qui rendait la confirmation lente. Rien n'est
+        //    perdu — chaque écriture reste idempotente (référence unique)
+        //    et un échec est signalé dans les journaux, jamais masqué.
         unawaited(() async {
           try {
+            String? pointageIdFinal = pointageId;
+            if (!estHorsLigne) {
+              try {
+                pointageIdFinal = await GeofencingService.enregistrerPointageAvecGeo(
+                  employeeId: employee['id'],
+                  enterpriseId: employee['enterprise_id'],
+                  checkType: typePointage,
+                  method: method,
+                  position: _currentPosition,
+                  verificationZone: _verificationZone,
+                  clientRef: intentionPartagee,
+                );
+              } catch (e) {
+                print('⚠️ Enregistrement différé échoué : $e');
+                pointageIdFinal = null;
+              }
+              if (pointageIdFinal == null) {
+                // Repli : la file + la synchro automatique porteront le
+                // geste. La référence unique garantit zéro doublon.
+                await LocalDatabase.sauvegarderPointagePending(
+                  employeeId: employee['id'],
+                  enterpriseId: entrepriseSelectionnee!['id'],
+                  checkType: typePointage,
+                  method: method,
+                  clientRef: intentionPartagee,
+                  intention: intentionPartagee,
+                );
+                print('⚠️ Enregistrement direct impossible — pointage mis en file.');
+              }
+            }
             if (photoBytes != null && pointageIdFinal != null) {
               await PhotoService.uploadEtEnregistrer(
                 photoBytes: photoBytes,
