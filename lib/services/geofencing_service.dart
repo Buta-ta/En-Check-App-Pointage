@@ -48,7 +48,7 @@ class GeofencingService {
   /// faible ou intérieur) fait répondre le module web « permission refusée
   /// définitivement ». La VÉRITÉ, c'est la vraie tentative de position
   /// ci-dessous : c'est elle qui décide.
-  static Future<Position?> obtenirPosition({int tentatives = 3}) async {
+  static Future<Position?> obtenirPosition({int tentatives = 2}) async {
     raisonDernierEchec = null;
 
     // 1. Services de localisation activés ? (sur web, toujours « oui »)
@@ -74,11 +74,14 @@ class GeofencingService {
     } catch (_) {}
 
     // 3. LA VÉRITÉ : la vraie tentative de position, avec retentatives.
+    //    ⏱ LATENCE (8/12) : 2 tentatives × 6 s max + 1 s de pause = 13 s max
+    //    au lieu de 34 s. Un ennui de GPS ne doit JAMAIS bloquer un pointage :
+    //    on abandonne vite et le pointage se fait sans contrôle de zone.
     for (var essai = 1; essai <= tentatives; essai++) {
       try {
         final position = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 10),
+          timeLimit: const Duration(seconds: 6),
         );
         raisonDernierEchec = null;
         print('✅ Position GPS obtenue: ${position.latitude}, ${position.longitude}');
@@ -90,7 +93,7 @@ class GeofencingService {
         raisonDernierEchec = 'permission';
         print('⚠️ GPS : refus de localisation (tentative $essai/$tentatives)');
         if (essai < tentatives) {
-          await Future.delayed(const Duration(seconds: 2));
+          await Future.delayed(const Duration(seconds: 1));
         }
       } catch (e) {
         // Timeout, « position introuvable » (kCLErrorLocationUnknown)…
@@ -98,7 +101,7 @@ class GeofencingService {
         raisonDernierEchec = 'introuvable';
         print('⚠️ GPS : position introuvable (tentative $essai/$tentatives) : $e');
         if (essai < tentatives) {
-          await Future.delayed(const Duration(seconds: 2));
+          await Future.delayed(const Duration(seconds: 1));
         }
       }
     }

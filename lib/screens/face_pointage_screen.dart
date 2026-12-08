@@ -28,6 +28,14 @@ class FacePointageScreen extends StatefulWidget {
   final VoidCallback? onFallback;
   final dynamic positionGPS; // Position ou null
   final Map<String, dynamic>? verificationZone;
+
+  /// ⏱ LATENCE (8/12) : le contrôle GPS lancé en parallèle du clic.
+  /// Attendu JUSTE AVANT d'enregistrer le pointage (la reconnaissance
+  /// prend du temps, il est presque toujours déjà résolu). `false` =
+  /// blocage réel (permission, services, zone interdite) → pas de
+  /// pointage, les messages du contrôle sont déjà affichés. `null` =
+  /// parcours sans parallélisation, comportement inchangé.
+  final Future<bool>? verificationZoneFuture;
   final bool kioskMode;
 
   /// 🎯 MODE PAUSE (visibilité, 17/10/2026) : quand c'est `true`, le visage
@@ -47,6 +55,7 @@ class FacePointageScreen extends StatefulWidget {
     this.onFallback,
     this.positionGPS,
     this.verificationZone,
+    this.verificationZoneFuture,
     this.kioskMode = false,
     this.identificationSeule = false,
   });
@@ -343,6 +352,20 @@ class _FacePointageScreenState extends State<FacePointageScreen> {
         'employee': emp,
       });
       return;
+    }
+
+    // ⏱ LATENCE (8/12) : le contrôle GPS (lancé en parallèle du clic) est
+    //    attendu ici, juste avant d'enregistrer. Au-delà de 3 s : on pointe
+    //    SANS zone (jamais bloquer un pointage — philosophie GPS du produit).
+    if (widget.verificationZoneFuture != null) {
+      final zoneOk = await widget.verificationZoneFuture!
+          .timeout(const Duration(seconds: 3), onTimeout: () => true);
+      if (!zoneOk) {
+        // Blocage réel (permission, services, zone interdite) : les
+        // messages du contrôle sont déjà affichés — pas de pointage.
+        if (mounted) widget.onCancel();
+        return;
+      }
     }
 
     try {
