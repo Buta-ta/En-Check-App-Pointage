@@ -882,7 +882,17 @@ class _PointageScreenState extends State<PointageScreen> {
 
   Future<bool> _verifierPositionGPS() async {
     if (!_moduleGeofencingActif || entrepriseSelectionnee == null) return true;
+    // ⏱ MESURE — l'attente GPS, suspect n°1 de la latence avant la page.
+    final chrono = Stopwatch()..start();
+    try {
+      return await _verifierPositionGPSInterne();
+    } finally {
+      await MesurePerf.enregistrer(
+          'action_pointage_gps', chrono.elapsedMilliseconds);
+    }
+  }
 
+  Future<bool> _verifierPositionGPSInterne() async {
     setState(() => chargement = true);
 
     try {
@@ -1426,33 +1436,45 @@ class _PointageScreenState extends State<PointageScreen> {
   // ═══════════════════════════════════════════════════════════
 
   Future<void> _onBoutonFaceClique() async {
-    // ⏸ En MODE PAUSE, le GPS ne bloque jamais (fiche LOT D).
-    if (_moduleGeofencingActif && _intention != 'pause') {
-      final gpsOk = await _verifierPositionGPS();
-      if (!gpsOk) return;
-    }
-
-    if (_kioskMode) {
-      await _lancerPointageFacialKiosk1vN();
-    } else {
-      if (_faceEnrolled && _faceApproved && _faceEmployeeId != null) {
-        await _lancerPointageFacialDirect();
-      } else if (_faceEnrolled && !_faceApproved) {
-        await _verifierApprobationEnLigne();
-        if (_faceApproved) {
-          await _lancerPointageFacialDirect();
-        } else {
-          _afficherDialogEnAttente();
-        }
-      } else {
-        _afficherDialogIdentificationPourEnrolement();
+    // ⏱ MESURE — la latence ressentie entre le clic et l'entrée dans la
+    //    page de pointage (p50/p95 lus via le diagnostic caché « AUJOURD'HUI »).
+    final chrono = Stopwatch()..start();
+    try {
+      // ⏸ En MODE PAUSE, le GPS ne bloque jamais (fiche LOT D).
+      if (_moduleGeofencingActif && _intention != 'pause') {
+        final gpsOk = await _verifierPositionGPS();
+        if (!gpsOk) return;
       }
+
+      if (_kioskMode) {
+        await _lancerPointageFacialKiosk1vN();
+      } else {
+        if (_faceEnrolled && _faceApproved && _faceEmployeeId != null) {
+          await _lancerPointageFacialDirect();
+        } else if (_faceEnrolled && !_faceApproved) {
+          await _verifierApprobationEnLigne();
+          if (_faceApproved) {
+            await _lancerPointageFacialDirect();
+          } else {
+            _afficherDialogEnAttente();
+          }
+        } else {
+          _afficherDialogIdentificationPourEnrolement();
+        }
+      }
+    } finally {
+      await MesurePerf.enregistrer(
+          'action_pointage_avant_page', chrono.elapsedMilliseconds);
     }
   }
 
   Future<void> _lancerPointageFacialKiosk1vN() async {
+    // ⏱ MESURE — le chargement des visages depuis la base locale.
+    final chronoEmbeddings = Stopwatch()..start();
     final tousEmbeddings =
     await LocalDatabase.getTousEmbeddings(entrepriseSelectionnee!['id']);
+    await MesurePerf.enregistrer(
+        'action_pointage_embeddings', chronoEmbeddings.elapsedMilliseconds);
 
     if (tousEmbeddings.isEmpty) {
       _afficherErreur(
@@ -5267,6 +5289,9 @@ class _PointageScreenState extends State<PointageScreen> {
   }
 
   Future<void> _ouvrirValidationPointage(String sens) async {
+    // ⏱ MESURE — la latence ressentie entre le clic et l'entrée dans la
+    //    page (p50/p95 lus via le diagnostic caché « AUJOURD'HUI »).
+    final chrono = Stopwatch()..start();
     final entrepriseId = entrepriseSelectionnee?['id']?.toString() ?? '';
     if (entrepriseId.isEmpty) {
       _afficherErreur('Aucune entreprise selectionnee.');
@@ -5276,6 +5301,8 @@ class _PointageScreenState extends State<PointageScreen> {
       final gpsOk = await _verifierPositionGPS();
       if (!gpsOk) return;
     }
+    await MesurePerf.enregistrer(
+        'action_pointage_avant_page', chrono.elapsedMilliseconds);
     final employe = await Navigator.push<Map<String, dynamic>?>(
       context,
       MaterialPageRoute(
