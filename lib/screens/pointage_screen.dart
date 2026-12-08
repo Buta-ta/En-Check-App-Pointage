@@ -255,6 +255,11 @@ class _PointageScreenState extends State<PointageScreen> {
   // 🌍 Geofencing
   dynamic _currentPosition;
   Map<String, dynamic>? _verificationZone;
+
+  /// ⏱ LATENCE (8/12) : le contrôle GPS lancé EN PARALLÈLE du clic — la
+  /// page de pointage s'ouvre immédiatement, ce futur est attendu juste
+  /// avant d'enregistrer (jamais avant la page).
+  Future<bool>? _futureZone;
   bool _gpsVerifie = false;
 
   // 📊 Données
@@ -1440,11 +1445,13 @@ class _PointageScreenState extends State<PointageScreen> {
     //    page de pointage (p50/p95 lus via le diagnostic caché « AUJOURD'HUI »).
     final chrono = Stopwatch()..start();
     try {
-      // ⏸ En MODE PAUSE, le GPS ne bloque jamais (fiche LOT D).
-      if (_moduleGeofencingActif && _intention != 'pause') {
-        final gpsOk = await _verifierPositionGPS();
-        if (!gpsOk) return;
-      }
+      // ⏱ LATENCE (8/12) : le contrôle GPS tourne EN PARALLÈLE de la
+      //    reconnaissance — la page s'ouvre immédiatement. Le résultat
+      //    (_verificationZone) se propage par rebuild ; la page attend ce
+      //    futur juste avant d'enregistrer (verificationZoneFuture).
+      _futureZone = (_moduleGeofencingActif && _intention != 'pause')
+          ? _verifierPositionGPS()
+          : null;
 
       if (_kioskMode) {
         await _lancerPointageFacialKiosk1vN();
@@ -2316,6 +2323,9 @@ class _PointageScreenState extends State<PointageScreen> {
         moduleGeofencingActif: _moduleGeofencingActif,
         positionGPS: _currentPosition,
         verificationZone: _verificationZone,
+        // ⏱ LATENCE (8/12) : le GPS tourne en parallèle du clic — la page
+        //    attend ce futur juste avant d'enregistrer, jamais avant.
+        verificationZoneFuture: _futureZone,
         kioskMode: _kioskMode,
         // ⏸ En MODE PAUSE : le visage identifie SANS enregistrer de pointage.
         identificationSeule: _intention == 'pause',
@@ -5297,10 +5307,12 @@ class _PointageScreenState extends State<PointageScreen> {
       _afficherErreur('Aucune entreprise selectionnee.');
       return;
     }
-    if (_moduleGeofencingActif) {
-      final gpsOk = await _verifierPositionGPS();
-      if (!gpsOk) return;
-    }
+    // ⏱ LATENCE (8/12) : le GPS tourne PENDANT l'identification — la page
+    //    s'ouvre immédiatement. Le contrôle est attendu au retour, juste
+    //    avant d'enregistrer : l'identification prend de toute façon du
+    //    temps, le GPS a eu tout le loisir de se résoudre.
+    final futureZone =
+        _moduleGeofencingActif ? _verifierPositionGPS() : null;
     await MesurePerf.enregistrer(
         'action_pointage_avant_page', chrono.elapsedMilliseconds);
     final employe = await Navigator.push<Map<String, dynamic>?>(
@@ -5321,6 +5333,16 @@ class _PointageScreenState extends State<PointageScreen> {
       ),
     );
     if (employe == null || !mounted) return;
+
+    // ⏱ LATENCE (8/12) : le contrôle GPS (lancé en parallèle du clic) est
+    //    attendu ICI, juste avant d'enregistrer — l'identification a pris
+    //    du temps, il est presque toujours déjà résolu. Blocage réel
+    //    (permission, services, zone interdite) : pas de pointage, les
+    //    messages du contrôle sont déjà affichés.
+    if (futureZone != null) {
+      final zoneOk = await futureZone;
+      if (!zoneOk || !mounted) return;
+    }
 
     // Retour automatique deja fait : on enregistre le pointage ici, sur la
     // page principale (le succes s'affiche donc en page principale).
