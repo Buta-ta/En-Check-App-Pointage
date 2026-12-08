@@ -305,37 +305,56 @@ class _MessageMotif extends StatelessWidget {
       listenable: MotifService.actif,
       builder: (context, _) {
         final motif = MotifService.actif.value;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(width: 28, height: 2, color: motif.couleurAccent),
-            const SizedBox(height: 10),
-            Text(
-              motif.nom,
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFFF4EFE2),
-                letterSpacing: 0.2,
-                height: 1.35,
+        // Même traitement de lisibilité que le slogan : le fond (motif)
+        // ne change pas — voile sombre translucide + ombre douce sur
+        // les lettres pour les détacher des motifs clairs de l'étoffe.
+        final ombreTexte = [
+          const Shadow(
+            color: Color(0x8A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ];
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0x5912100C),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(width: 28, height: 2, color: motif.couleurAccent),
+              const SizedBox(height: 10),
+              Text(
+                motif.nom,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFFF4EFE2),
+                  letterSpacing: 0.2,
+                  height: 1.35,
+                  shadows: ombreTexte,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${motif.peuple} · ${motif.pays}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 9.5,
-                fontWeight: FontWeight.w400,
-                color: Color(0xFFE5DCC8),
-                height: 1.25,
+              const SizedBox(height: 2),
+              Text(
+                '${motif.peuple} · ${motif.pays}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w400,
+                  color: const Color(0xFFE5DCC8),
+                  height: 1.25,
+                  shadows: ombreTexte,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
