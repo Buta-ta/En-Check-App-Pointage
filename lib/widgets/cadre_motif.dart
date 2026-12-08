@@ -352,38 +352,57 @@ class _SloganEnCheck extends StatelessWidget {
       listenable: MotifService.actif,
       builder: (context, _) {
         final motif = MotifService.actif.value;
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Container(width: 28, height: 2, color: motif.couleurAccent),
-            const SizedBox(height: 12),
-            const Text(
-              'En-Check',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFF4EFE2),
-                letterSpacing: 0.4,
-                height: 1.15,
+        // Lisibilité : le fond (motif) ne change pas — un voile sombre
+        // translucide derrière le texte et une ombre douce sur les lettres
+        // suffisent à détacher le slogan des motifs clairs de l'étoffe.
+        final ombreTexte = [
+          const Shadow(
+            color: Color(0x8A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ];
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0x5912100C),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(width: 28, height: 2, color: motif.couleurAccent),
+              const SizedBox(height: 12),
+              Text(
+                'En-Check',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFF4EFE2),
+                  letterSpacing: 0.4,
+                  height: 1.15,
+                  shadows: ombreTexte,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Gestion de pointage intelligente pour entreprises',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 12.5,
-                fontWeight: FontWeight.w400,
-                color: Color(0xB8F4EFE2),
-                height: 1.5,
-                letterSpacing: 0.2,
+              const SizedBox(height: 6),
+              Text(
+                'Gestion de pointage intelligente pour entreprises',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w400,
+                  color: const Color(0xE6F4EFE2),
+                  height: 1.5,
+                  letterSpacing: 0.2,
+                  shadows: ombreTexte,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
