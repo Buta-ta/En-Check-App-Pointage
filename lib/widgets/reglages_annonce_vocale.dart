@@ -188,7 +188,10 @@ class _ReglagesAnnonceVocaleState extends State<ReglagesAnnonceVocale> {
             ),
             const SizedBox(height: 10),
             if (_chargement)
-              const LinearProgressIndicator(minHeight: 2)
+              const Text(
+                'Chargement des voix disponibles…',
+                style: TextStyle(color: EnCheckColors.gris, fontSize: 12),
+              )
             else if (_voix.isNotEmpty)
               DropdownButtonFormField<String>(
                 key: const Key('annonce-vocale-voix'),
@@ -225,13 +228,11 @@ class _ReglagesAnnonceVocaleState extends State<ReglagesAnnonceVocale> {
                 onPressed: _chargement || _voixChoisie == null || _lectureEnCours
                     ? null
                     : _testerVoix,
-                icon: _lectureEnCours
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.volume_up_outlined),
+                icon: Icon(
+                  _lectureEnCours
+                      ? Icons.hourglass_top
+                      : Icons.volume_up_outlined,
+                ),
                 label: Text(_lectureEnCours ? 'Lecture…' : 'Écouter un exemple'),
               ),
             ),
