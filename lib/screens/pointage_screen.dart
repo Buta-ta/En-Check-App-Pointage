@@ -1452,18 +1452,33 @@ class _PointageScreenState extends State<PointageScreen> {
     });
   }
 
-  void _onEnrolementKioskComplete() async {
+  void _onEnrolementKioskComplete() {
+    if (!mounted) return;
+
+    final prochainIndex = _kioskEnrolementIndex + 1;
+    final fileTerminee = prochainIndex >= _kioskEmployeesNonEnroles.length;
     setState(() {
       _showFaceEnrollment = false;
-      _kioskEnrolementIndex++;
+      _employeeEnAttente = null;
+      _kioskEnrolementIndex = prochainIndex;
+      if (fileTerminee) _kioskPhase = 'pointage';
     });
 
-    await _chargerTousEmbeddingsEntreprise();
+    // Le passage à la personne suivante ne dépend pas du réseau. Le profil et
+    // l'embedding sont déjà enregistrés localement; on rafraîchit le snapshot
+    // complet de la borne en arrière-plan seulement à la fin de la file.
+    if (fileTerminee) {
+      unawaited(_synchroniserPersonnelApresEnrolement());
+    }
+  }
 
-    if (_kioskEnrolementIndex >= _kioskEmployeesNonEnroles.length) {
-      setState(() => _kioskPhase = 'pointage');
-    } else {
-      _lancerEnrolementKioskSuivant();
+  Future<void> _synchroniserPersonnelApresEnrolement() async {
+    try {
+      await _chargerTousEmbeddingsEntreprise();
+    } catch (e) {
+      // L'enrôlement est déjà confirmé localement; une erreur réseau ne doit
+      // ni bloquer l'écran de pointage ni interrompre la file.
+      debugPrint('Synchronisation post-enrôlement différée : $e');
     }
   }
 

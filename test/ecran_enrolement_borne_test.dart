@@ -32,6 +32,28 @@ void main() {
     expect(retourDemande, isTrue);
   });
 
+  testWidgets('la personne suivante est visible et démarre son enrôlement',
+      (tester) async {
+    var demarrageDemande = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EcranEnrolementBorne(
+          nomEmploye: 'Koffi Mensah',
+          matricule: 'EN-105',
+          index: 1,
+          total: 3,
+          onRetourAccueil: () {},
+          onCommencer: () => demarrageDemande = true,
+        ),
+      ),
+    );
+
+    expect(find.text('Koffi Mensah'), findsOneWidget);
+    expect(find.text('Personne suivante'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('commencer-enrolement')));
+    expect(demarrageDemande, isTrue);
+  });
+
   testWidgets('le bouton pour passer au pointage reste optionnel',
       (tester) async {
     await tester.pumpWidget(
