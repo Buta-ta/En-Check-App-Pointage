@@ -54,6 +54,37 @@ void main() {
       expect(voix.map((e) => e.nom), ['Voix canadienne', 'Voix française']);
     });
 
+    test('conserve les variantes système de même nom et locale', () {
+      final voix = VoixDisponible.filtrerPourLangue(
+        [
+          {
+            'name': 'Amélie',
+            'locale': 'fr-FR',
+            'identifier': 'amelie-standard',
+            'quality': '1',
+          },
+          {
+            'name': 'Amélie',
+            'locale': 'fr-FR',
+            'identifier': 'amelie-premium',
+            'quality': '3',
+          },
+          {
+            'name': 'Amélie',
+            'locale': 'fr-FR',
+            'identifier': 'amelie-premium',
+            'quality': '3',
+          },
+        ],
+        langue: 'fr',
+      );
+
+      expect(voix, hasLength(2));
+      expect(voix.map((v) => v.id).toSet(), hasLength(2));
+      expect(voix.map((v) => v.qualite), ['1', '3']);
+      expect(voix.last.toTtsMap()['identifier'], 'amelie-premium');
+    });
+
     test('ne prononce pas un prénom vide', () {
       expect(
         AnnonceVocaleService.phraseSucces(
