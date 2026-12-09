@@ -32,7 +32,7 @@ void main() {
     expect(retourDemande, isTrue);
   });
 
-  testWidgets('la personne suivante ouvre bien l’étape d’enrôlement',
+  testWidgets('le bouton d’enrôlement ouvre l’étape de capture',
       (tester) async {
     var demarrageDemande = false;
     await tester.pumpWidget(
@@ -53,7 +53,8 @@ void main() {
     );
 
     expect(find.text('Koffi Mensah'), findsOneWidget);
-    expect(find.text('Personne suivante'), findsOneWidget);
+    expect(find.text('Personne suivante'), findsNothing);
+    expect(find.text('Commencer l’enrôlement'), findsOneWidget);
     await tester.tap(find.byKey(const Key('commencer-enrolement')));
     await tester.pumpAndSettle();
 

@@ -2095,16 +2095,6 @@ class _PointageScreenState extends State<PointageScreen> {
                       color: Theme.of(context).textTheme.bodyLarge?.color,
                       letterSpacing: 2)),
             ),
-          if (_personneSuivanteActive)
-            ElevatedButton(
-              key: const Key('pointage-facial-personne-suivante'),
-              onPressed: () => _fermerSuccesPourNouveauPointage(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: EnCheckColors.succes,
-                foregroundColor: EnCheckColors.blanc,
-              ),
-              child: const Text('Personne suivante'),
-            ),
           TextButton(
             onPressed: () => _fermerSuccesPourNouveauPointage(ctx),
             child: const Text('FERMER',
@@ -2331,8 +2321,7 @@ class _PointageScreenState extends State<PointageScreen> {
     }
 
     // Les parcours déjà démarrés priment sur le sélecteur de mode et le
-    // chargement : sinon celui-ci peut masquer le changement d’écran demandé
-    // par « Personne suivante » (et le tap semble sans effet).
+    // chargement afin que leur navigation ne soit pas masquée.
     // ── Écran reco faciale ──
     if (_showFacePointage && _employeeEnAttente != null) {
       return FacePointageScreen(
@@ -6954,9 +6943,8 @@ class _PointageScreenState extends State<PointageScreen> {
     final estEntree = type == 'in';
     final horaires = _getEmployeeScheduleInfo();
 
-    // ⭐ §2.5 : « Personne suivante » — le bouton reste visible 8 s (fenêtre
-    //    demandée : 5 à 8 s) puis RETOUR AUTOMATIQUE à l'accueil quand
-    //    l'option est active. Le timer ne touche jamais un autre dialogue.
+    // ⭐ §2.5 : retour automatique à l'accueil après 8 s quand l'option est
+    // active. Le timer ne touche jamais un autre dialogue.
     BuildContext? dialogueContext;
     showDialog(
       context: context,
@@ -7146,16 +7134,6 @@ class _PointageScreenState extends State<PointageScreen> {
                     color: Theme.of(context).textTheme.bodyLarge?.color,
                     letterSpacing: 2)),
           ),
-          if (_personneSuivanteActive)
-            ElevatedButton(
-              key: const Key('pointage-personne-suivante'),
-              onPressed: () => _fermerSuccesPourNouveauPointage(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: EnCheckColors.succes,
-                foregroundColor: EnCheckColors.blanc,
-              ),
-              child: const Text('Personne suivante'),
-            ),
           TextButton(
             onPressed: () => _fermerSuccesPourNouveauPointage(context),
             child: const Text('FERMER',
@@ -7191,9 +7169,8 @@ class _PointageScreenState extends State<PointageScreen> {
     _reinitialiserApresPointage();
   }
 
-  /// Retour à l'accueil après un pointage : champ nettoyés, aucun changement
-  /// de logique métier (partagé par [FERMER], [Personne suivante] et le
-  /// retour automatique).
+  /// Retour à l'accueil après un pointage : champs nettoyés, aucun changement
+  /// de logique métier (partagé par [FERMER] et le retour automatique).
   void _reinitialiserApresPointage() {
     _timerPersonneSuivante?.cancel();
     if (!mounted) return;
