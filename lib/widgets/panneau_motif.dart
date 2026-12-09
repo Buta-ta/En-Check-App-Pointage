@@ -16,6 +16,7 @@ import '../services/motif_service.dart';
 import '../screens/tutoriel_screen.dart';
 import '../services/checklist_service.dart';
 import 'checklist_demarrage.dart';
+import 'reglages_annonce_vocale.dart';
 
 Future<void> ouvrirPanneauMotif(BuildContext context) async {
   MotifCulturel choix = MotifService.actif.value;
@@ -68,6 +69,8 @@ Future<void> ouvrirPanneauMotif(BuildContext context) async {
                       ),
                     ],
                   ),
+                  const ReglagesAnnonceVocale(),
+                  const SizedBox(height: 16),
                   const Text(
                     'Motif d’interface',
                     style: TextStyle(fontSize: 13.5, color: EnCheckColors.gris),
