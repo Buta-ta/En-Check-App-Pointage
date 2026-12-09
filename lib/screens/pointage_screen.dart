@@ -7174,22 +7174,7 @@ class _PointageScreenState extends State<PointageScreen> {
     _timerPersonneSuivante?.cancel();
     if (!mounted) return;
     Navigator.of(dialogueContext, rootNavigator: true).pop();
-    setState(() {
-      _showFacePointage = false;
-      _showFaceEnrollment = false;
-      _showScanner = false;
-      _showPhotoScanner = false;
-      _employeeEnAttente = null;
-      _modeSelectionne = null;
-      _intention = 'pointage';
-      _kioskPhase = 'pointage';
-      numeroMatricule = '';
-      codePin = '';
-      afficherPin = false;
-      _gpsVerifie = false;
-      _currentPosition = null;
-      _verificationZone = null;
-    });
+    _reinitialiserApresPointage();
   }
 
   /// Retour à l'accueil après un pointage : champs nettoyés, aucun changement
@@ -7201,7 +7186,14 @@ class _PointageScreenState extends State<PointageScreen> {
       numeroMatricule = '';
       codePin = '';
       afficherPin = false;
+      _showFacePointage = false;
+      _showFaceEnrollment = false;
+      _showScanner = false;
+      _showPhotoScanner = false;
+      _employeeEnAttente = null;
       _modeSelectionne = null;
+      _intention = 'pointage';
+      _kioskPhase = 'pointage';
       _gpsVerifie = false;
       _currentPosition = null;
       _verificationZone = null;
