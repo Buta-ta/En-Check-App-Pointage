@@ -32,18 +32,22 @@ void main() {
     expect(retourDemande, isTrue);
   });
 
-  testWidgets('la personne suivante est visible et démarre son enrôlement',
+  testWidgets('la personne suivante ouvre bien l’étape d’enrôlement',
       (tester) async {
     var demarrageDemande = false;
     await tester.pumpWidget(
       MaterialApp(
-        home: EcranEnrolementBorne(
-          nomEmploye: 'Koffi Mensah',
-          matricule: 'EN-105',
-          index: 1,
-          total: 3,
-          onRetourAccueil: () {},
-          onCommencer: () => demarrageDemande = true,
+        home: StatefulBuilder(
+          builder: (context, setState) => demarrageDemande
+              ? const Scaffold(body: Text('Capture du visage'))
+              : EcranEnrolementBorne(
+                  nomEmploye: 'Koffi Mensah',
+                  matricule: 'EN-105',
+                  index: 1,
+                  total: 3,
+                  onRetourAccueil: () {},
+                  onCommencer: () => setState(() => demarrageDemande = true),
+                ),
         ),
       ),
     );
@@ -51,7 +55,10 @@ void main() {
     expect(find.text('Koffi Mensah'), findsOneWidget);
     expect(find.text('Personne suivante'), findsOneWidget);
     await tester.tap(find.byKey(const Key('commencer-enrolement')));
+    await tester.pumpAndSettle();
+
     expect(demarrageDemande, isTrue);
+    expect(find.text('Capture du visage'), findsOneWidget);
   });
 
   testWidgets('le bouton pour passer au pointage reste optionnel',
