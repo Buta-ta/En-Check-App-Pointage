@@ -51,6 +51,7 @@ import '../services/heure_pointage.dart';   // ⭐ LIVRAISON 21
 import '../services/pause_service.dart'; // ⏸ VISIBILITÉ DES PAUSES — le bouton du haut de l'écran
 import '../services/trusted_punch_service.dart';   // ⭐ LIVRAISON 22
 import '../services/mesure_perf.dart'; // ⏱ LOT 1 VITESSE — mesure p50/p95 du retour à l'accueil
+import '../services/annonce_vocale_service.dart';
 import 'package:uuid/uuid.dart'; // ⭐ JETON D'INTENTION (conception pauses, 22/11)
 import 'historique_screen.dart';
 import 'tutoriel_screen.dart';
@@ -1945,6 +1946,12 @@ class _PointageScreenState extends State<PointageScreen> {
     final nomAffiche = emp != null
         ? '${emp['first_name']} ${emp['last_name']}'
         : (_faceEmployeeName ?? '');
+    final prenomAnnonce = emp?['first_name']?.toString() ??
+        (_faceEmployeeName ?? '').trim().split(RegExp(r'\s+')).first;
+    unawaited(AnnonceVocaleService.instance.annoncerSucces(
+      prenom: prenomAnnonce,
+      typePointage: estEntree ? 'in' : 'out',
+    ));
 
     showDialog(
       context: context,
@@ -6947,6 +6954,10 @@ class _PointageScreenState extends State<PointageScreen> {
     // 🧭 Checklist : le premier pointage est fait.
     ChecklistService.marquerPremierPointage();
     _memoriserEtatPointage(type, horsLigne);
+    unawaited(AnnonceVocaleService.instance.annoncerSucces(
+      prenom: prenom,
+      typePointage: type,
+    ));
     final estEntree = type == 'in';
     final horaires = _getEmployeeScheduleInfo();
 

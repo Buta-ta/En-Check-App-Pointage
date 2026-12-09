@@ -35,6 +35,9 @@ dependencies:
   web: ^1.0.0
   video_player: ^2.9.2
 
+  # 🔊 Annonce vocale sur la tablette (voix système, web et Android)
+  flutter_tts: ^4.2.5
+
   # Geofencing
   geolocator: ^12.0.0
 
