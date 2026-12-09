@@ -139,6 +139,7 @@ class _PointageScreenState extends State<PointageScreen> {
   bool _preparationModeAccueilTerminee = false;
   bool _annoncesModalOuverte = false;
   String _sensActionQR = 'arrivee';
+  String _dernierSensActionPointage = 'arrivee';
 
   // ⏸ VISIBILITÉ DES PAUSES (17/10/2026)
   //    'pointage' → les gestes enregistrent un pointage (comme d'habitude).
@@ -5323,6 +5324,7 @@ class _PointageScreenState extends State<PointageScreen> {
   /// Le QR devient le geste principal dès qu'il est activé pour l'entreprise.
   /// Sans QR, le code PIN reste le parcours par défaut.
   Future<void> _ouvrirActionPointage(String sens) async {
+    _dernierSensActionPointage = sens;
     final mode = _modeAccueilChoisi ??
         ModePointagePolicy.principal(qrActif: _moduleQRActif);
     if (mode == MethodePointage.qr) {
@@ -7168,11 +7170,23 @@ class _PointageScreenState extends State<PointageScreen> {
     }
   }
 
-  /// Prépare l'écran de pointage déjà ouvert pour la personne suivante.
-  /// Garder la route et son état (entreprise + mode choisis) évite de relancer
-  /// l'accueil de l'application ou de redemander la configuration.
+  /// Ouvre directement le même parcours d'identification que celui choisi
+  /// (PIN, QR ou visage), au lieu de revenir seulement au tableau d'accueil.
   void _ouvrirPointagePourPersonneSuivante() {
+    _timerPersonneSuivante?.cancel();
+    if (!mounted) return;
     _reinitialiserApresPointage();
+
+    // Le bouton ferme d'abord la fenêtre de succès. Attendre la prochaine
+    // frame garantit que sa route est retirée avant d'empiler l'identification.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      debugPrint(
+        '➡️ Personne suivante : ouverture du parcours '
+        '$_dernierSensActionPointage ($_modeAccueilChoisi)',
+      );
+      unawaited(_ouvrirActionPointage(_dernierSensActionPointage));
+    });
   }
 
   /// Ferme le dialogue de résultat et affiche de nouveau l'accueil du
