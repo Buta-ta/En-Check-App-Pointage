@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Action de succès facultative : ferme le résultat et laisse le parent
-/// remettre l'écran d'identification de pointage à zéro.
+/// Action de succès facultative : ferme le résultat puis demande au parent
+/// d'ouvrir à nouveau la page d'identification de pointage.
 class BoutonPersonneSuivante extends StatelessWidget {
   const BoutonPersonneSuivante({
     super.key,

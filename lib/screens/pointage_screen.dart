@@ -2085,6 +2085,10 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
         ),
         actions: [
+          BoutonPersonneSuivante(
+            actif: _personneSuivanteActive,
+            onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
+          ),
           if (_dernierEmployePointe != null)
             TextButton(
               onPressed: () => _ouvrirHistoriqueDepuisModale(
@@ -2096,10 +2100,6 @@ class _PointageScreenState extends State<PointageScreen> {
                       color: Theme.of(context).textTheme.bodyLarge?.color,
                       letterSpacing: 2)),
             ),
-          BoutonPersonneSuivante(
-            actif: _personneSuivanteActive,
-            onRetourAuPointage: _reinitialiserApresPointage,
-          ),
           TextButton(
             onPressed: () => _revenirAuPointageApresSucces(ctx),
             child: const Text('FERMER',
@@ -7116,6 +7116,10 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
         ),
         actions: [
+          BoutonPersonneSuivante(
+            actif: _personneSuivanteActive,
+            onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
+          ),
           // L'employé peut corriger son propre type. La base limite la
           // fenêtre à 30 minutes et garde la trace : l'admin verra dans la
           // page Pointages que ce pointage a été modifié.
@@ -7138,10 +7142,6 @@ class _PointageScreenState extends State<PointageScreen> {
                 style: TextStyle(
                     color: Theme.of(context).textTheme.bodyLarge?.color,
                     letterSpacing: 2)),
-          ),
-          BoutonPersonneSuivante(
-            actif: _personneSuivanteActive,
-            onRetourAuPointage: _reinitialiserApresPointage,
           ),
           TextButton(
             onPressed: () => _revenirAuPointageApresSucces(context),
@@ -7166,6 +7166,17 @@ class _PointageScreenState extends State<PointageScreen> {
         }
       });
     }
+  }
+
+  /// Redémarre l'écran Pointage dans sa route actuelle. Les paramètres choisis
+  /// (entreprise, mode et préférence « personne suivante ») sont restaurés
+  /// depuis les préférences locales à l'initialisation.
+  void _ouvrirPointagePourPersonneSuivante() {
+    _timerPersonneSuivante?.cancel();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const PointageScreen()),
+    );
   }
 
   /// Ferme le dialogue de résultat et affiche de nouveau l'accueil du
