@@ -7168,15 +7168,11 @@ class _PointageScreenState extends State<PointageScreen> {
     }
   }
 
-  /// Redémarre l'écran Pointage dans sa route actuelle. Les paramètres choisis
-  /// (entreprise, mode et préférence « personne suivante ») sont restaurés
-  /// depuis les préférences locales à l'initialisation.
+  /// Prépare l'écran de pointage déjà ouvert pour la personne suivante.
+  /// Garder la route et son état (entreprise + mode choisis) évite de relancer
+  /// l'accueil de l'application ou de redemander la configuration.
   void _ouvrirPointagePourPersonneSuivante() {
-    _timerPersonneSuivante?.cancel();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const PointageScreen()),
-    );
+    _reinitialiserApresPointage();
   }
 
   /// Ferme le dialogue de résultat et affiche de nouveau l'accueil du
