@@ -1610,6 +1610,7 @@ class _PointageScreenState extends State<PointageScreen> {
     final matriculeController = TextEditingController();
     final pinController = TextEditingController();
     bool afficherPinLocal = false;
+    String? aideSaisie;
 
     showDialog(
       context: context,
@@ -1662,8 +1663,19 @@ class _PointageScreenState extends State<PointageScreen> {
                     color: Theme.of(context).textTheme.bodyMedium?.color,
                     fontSize: 14),
               ),
+              // 🩺 (9/12) : toute attente du bouton est EXPLIQUÉE — un clic
+              //    qui « ne fait rien » est un défaut d'interface.
+              if (aideSaisie != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  aideSaisie!,
+                  style: const TextStyle(
+                      color: EnCheckColors.erreur, fontSize: 13),
+                ),
+              ],
               const SizedBox(height: 16),
               TextField(
+                key: ValueKey('champ-identification-$afficherPinLocal'),
                 controller:
                 afficherPinLocal ? pinController : matriculeController,
                 obscureText: afficherPinLocal,
@@ -1702,11 +1714,29 @@ class _PointageScreenState extends State<PointageScreen> {
                     borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () async {
+                // 🩺 TRACE (9/12) : voir dans les journaux ce que le clic
+                //    reçoit réellement (diagnostic « le bouton ne fait rien »).
+                print('🩺 [identification] clic sur '
+                    '${afficherPinLocal ? "Valider" : "Suivant"} — '
+                    'matricule="${matriculeController.text}" '
+                    'pin=${pinController.text.length} chiffre(s)');
                 if (!afficherPinLocal) {
-                  if (matriculeController.text.isEmpty) return;
+                  if (matriculeController.text.trim().isEmpty) {
+                    setModalState(() =>
+                        aideSaisie = 'Entrez d’abord votre matricule, '
+                            'puis touchez Suivant.');
+                    return;
+                  }
+                  aideSaisie = null;
                   setModalState(() => afficherPinLocal = true);
                 } else {
-                  if (pinController.text.length < 4) return;
+                  if (pinController.text.length < 4) {
+                    setModalState(() =>
+                        aideSaisie = 'Le code PIN comporte au moins '
+                            '4 chiffres.');
+                    return;
+                  }
+                  aideSaisie = null;
                   Navigator.pop(ctx);
                   await _identifierEtEnroler(
                       matriculeController.text, pinController.text);
