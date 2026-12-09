@@ -1536,13 +1536,20 @@ class _PointageScreenState extends State<PointageScreen> {
   }
 
   void _lancerEnrolementKioskSuivant() {
+    if (!mounted) return;
     if (_kioskEnrolementIndex >= _kioskEmployeesNonEnroles.length) {
-      setState(() => _kioskPhase = 'pointage');
+      setState(() {
+        _kioskPhase = 'pointage';
+        _showFaceEnrollment = false;
+        _employeeEnAttente = null;
+      });
       return;
     }
 
     final employee = _kioskEmployeesNonEnroles[_kioskEnrolementIndex];
     setState(() {
+      _kioskPhase = 'enrolling';
+      _showFacePointage = false;
       _employeeEnAttente = employee;
       _showFaceEnrollment = true;
     });
@@ -2088,17 +2095,18 @@ class _PointageScreenState extends State<PointageScreen> {
                       color: Theme.of(context).textTheme.bodyLarge?.color,
                       letterSpacing: 2)),
             ),
+          if (_personneSuivanteActive)
+            ElevatedButton(
+              key: const Key('pointage-facial-personne-suivante'),
+              onPressed: () => _fermerSuccesPourNouveauPointage(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: EnCheckColors.succes,
+                foregroundColor: EnCheckColors.blanc,
+              ),
+              child: const Text('Personne suivante'),
+            ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _modeSelectionne = null;
-                _employeeEnAttente = null;
-                _gpsVerifie = false;
-                _currentPosition = null;
-                _verificationZone = null;
-              });
-            },
+            onPressed: () => _fermerSuccesPourNouveauPointage(ctx),
             child: const Text('FERMER',
                 style: TextStyle(
                     color: EnCheckColors.terreChaude, letterSpacing: 2)),
@@ -2322,43 +2330,9 @@ class _PointageScreenState extends State<PointageScreen> {
       return _buildKioskEnrolementScreen();
     }
 
-    if (!_preparationModeAccueilTerminee || chargementEntreprises) {
-      final themeService = Provider.of<ThemeService>(context);
-      final palette = AccueilPalette.pour(
-        MotifService.actif.value,
-        themeService.isDarkMode,
-      );
-      return Scaffold(
-        backgroundColor: palette.fond,
-        body: Center(
-          child: CircularProgressIndicator(color: palette.primaire),
-        ),
-      );
-    }
-
-    if (_modeAccueilChoisi == null && _modesAccueilDisponibles.length > 1) {
-      final themeService = Provider.of<ThemeService>(context);
-      final palette = AccueilPalette.pour(
-        MotifService.actif.value,
-        themeService.isDarkMode,
-      );
-      return SelectionModePointage(
-        modes: _modesAccueilDisponibles,
-        dernierMode: _dernierModeAccueil,
-        palette: palette,
-        onSelection: _choisirModeAccueil,
-        onAccueil: _confirmerRetourIdentificationEntreprise,
-        personneSuivanteActive: _personneSuivanteActive,
-        onTogglePersonneSuivante: (v) async {
-          setState(() => _personneSuivanteActive = v);
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setBool('personne_suivante_active', v);
-          } catch (_) {}
-        },
-      );
-    }
-
+    // Les parcours déjà démarrés priment sur le sélecteur de mode et le
+    // chargement : sinon celui-ci peut masquer le changement d’écran demandé
+    // par « Personne suivante » (et le tap semble sans effet).
     // ── Écran reco faciale ──
     if (_showFacePointage && _employeeEnAttente != null) {
       return FacePointageScreen(
@@ -2473,6 +2447,43 @@ class _PointageScreenState extends State<PointageScreen> {
                 _retourAccueilDepuisEnrolementKiosk();
               }
             : null,
+      );
+    }
+
+    if (!_preparationModeAccueilTerminee || chargementEntreprises) {
+      final themeService = Provider.of<ThemeService>(context);
+      final palette = AccueilPalette.pour(
+        MotifService.actif.value,
+        themeService.isDarkMode,
+      );
+      return Scaffold(
+        backgroundColor: palette.fond,
+        body: Center(
+          child: CircularProgressIndicator(color: palette.primaire),
+        ),
+      );
+    }
+
+    if (_modeAccueilChoisi == null && _modesAccueilDisponibles.length > 1) {
+      final themeService = Provider.of<ThemeService>(context);
+      final palette = AccueilPalette.pour(
+        MotifService.actif.value,
+        themeService.isDarkMode,
+      );
+      return SelectionModePointage(
+        modes: _modesAccueilDisponibles,
+        dernierMode: _dernierModeAccueil,
+        palette: palette,
+        onSelection: _choisirModeAccueil,
+        onAccueil: _confirmerRetourIdentificationEntreprise,
+        personneSuivanteActive: _personneSuivanteActive,
+        onTogglePersonneSuivante: (v) async {
+          setState(() => _personneSuivanteActive = v);
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool('personne_suivante_active', v);
+          } catch (_) {}
+        },
       );
     }
 
@@ -7137,10 +7148,8 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
           if (_personneSuivanteActive)
             ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                _reinitialiserApresPointage();
-              },
+              key: const Key('pointage-personne-suivante'),
+              onPressed: () => _fermerSuccesPourNouveauPointage(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: EnCheckColors.succes,
                 foregroundColor: EnCheckColors.blanc,
@@ -7148,10 +7157,7 @@ class _PointageScreenState extends State<PointageScreen> {
               child: const Text('Personne suivante'),
             ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _reinitialiserApresPointage();
-            },
+            onPressed: () => _fermerSuccesPourNouveauPointage(context),
             child: const Text('FERMER',
                 style: TextStyle(
                     color: EnCheckColors.terreChaude, letterSpacing: 2)),
@@ -7173,6 +7179,16 @@ class _PointageScreenState extends State<PointageScreen> {
         }
       });
     }
+  }
+
+  /// Ferme le dialogue de résultat sur le navigateur racine (celui qu'utilise
+  /// showDialog), puis prépare immédiatement l'accueil pour l'employé suivant.
+  void _fermerSuccesPourNouveauPointage(BuildContext dialogueContext) {
+    _timerPersonneSuivante?.cancel();
+    if (!mounted) return;
+    final navigateur = Navigator.of(dialogueContext, rootNavigator: true);
+    if (navigateur.canPop()) navigateur.pop();
+    _reinitialiserApresPointage();
   }
 
   /// Retour à l'accueil après un pointage : champ nettoyés, aucun changement
