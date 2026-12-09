@@ -177,11 +177,9 @@ class EcranEnrolementBorne extends StatelessWidget {
                       key: const Key('commencer-enrolement'),
                       onPressed: onCommencer,
                       icon: const Icon(Icons.camera_alt_outlined),
-                      label: Text(
-                        index > 0
-                            ? 'Personne suivante'
-                            : 'Commencer l’enrôlement',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      label: const Text(
+                        'Commencer l’enrôlement',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: EnCheckColors.terreChaude,
