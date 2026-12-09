@@ -37,6 +37,7 @@ import '../widgets/supervision_borne_dialog.dart';
 import '../services/version_borne_service.dart';
 import '../services/rapport_borne_service.dart';
 import '../widgets/ecran_enrolement_borne.dart';
+import '../widgets/bouton_personne_suivante.dart';
 import '../widgets/selection_mode_pointage.dart';
 import '../services/appareil_service.dart';
 import '../services/borne_service.dart';
@@ -2095,8 +2096,12 @@ class _PointageScreenState extends State<PointageScreen> {
                       color: Theme.of(context).textTheme.bodyLarge?.color,
                       letterSpacing: 2)),
             ),
+          BoutonPersonneSuivante(
+            actif: _personneSuivanteActive,
+            onRetourAuPointage: _reinitialiserApresPointage,
+          ),
           TextButton(
-            onPressed: () => _fermerSuccesPourNouveauPointage(ctx),
+            onPressed: () => _revenirAuPointageApresSucces(ctx),
             child: const Text('FERMER',
                 style: TextStyle(
                     color: EnCheckColors.terreChaude, letterSpacing: 2)),
@@ -7134,8 +7139,12 @@ class _PointageScreenState extends State<PointageScreen> {
                     color: Theme.of(context).textTheme.bodyLarge?.color,
                     letterSpacing: 2)),
           ),
+          BoutonPersonneSuivante(
+            actif: _personneSuivanteActive,
+            onRetourAuPointage: _reinitialiserApresPointage,
+          ),
           TextButton(
-            onPressed: () => _fermerSuccesPourNouveauPointage(context),
+            onPressed: () => _revenirAuPointageApresSucces(context),
             child: const Text('FERMER',
                 style: TextStyle(
                     color: EnCheckColors.terreChaude, letterSpacing: 2)),
@@ -7159,14 +7168,28 @@ class _PointageScreenState extends State<PointageScreen> {
     }
   }
 
-  /// Ferme le dialogue de résultat sur le navigateur racine (celui qu'utilise
-  /// showDialog), puis prépare immédiatement l'accueil pour l'employé suivant.
-  void _fermerSuccesPourNouveauPointage(BuildContext dialogueContext) {
+  /// Ferme le dialogue de résultat et affiche de nouveau l'accueil du
+  /// pointage, prêt à identifier la personne suivante.
+  void _revenirAuPointageApresSucces(BuildContext dialogueContext) {
     _timerPersonneSuivante?.cancel();
     if (!mounted) return;
-    final navigateur = Navigator.of(dialogueContext, rootNavigator: true);
-    if (navigateur.canPop()) navigateur.pop();
-    _reinitialiserApresPointage();
+    Navigator.of(dialogueContext, rootNavigator: true).pop();
+    setState(() {
+      _showFacePointage = false;
+      _showFaceEnrollment = false;
+      _showScanner = false;
+      _showPhotoScanner = false;
+      _employeeEnAttente = null;
+      _modeSelectionne = null;
+      _intention = 'pointage';
+      _kioskPhase = 'pointage';
+      numeroMatricule = '';
+      codePin = '';
+      afficherPin = false;
+      _gpsVerifie = false;
+      _currentPosition = null;
+      _verificationZone = null;
+    });
   }
 
   /// Retour à l'accueil après un pointage : champs nettoyés, aucun changement
