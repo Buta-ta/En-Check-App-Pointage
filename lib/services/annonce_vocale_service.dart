@@ -6,14 +6,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Voix trouvée dans le moteur de synthèse installé sur cette tablette.
 class VoixDisponible {
-  const VoixDisponible({required this.nom, required this.locale});
+  const VoixDisponible({
+    required this.nom,
+    required this.locale,
+    this.identifiant,
+    this.qualite,
+  });
 
   final String nom;
   final String locale;
+  final String? identifiant;
+  final String? qualite;
 
-  String get id => '$locale::$nom';
+  // iOS peut exposer plusieurs voix de même nom et locale (qualités/variantes
+  // distinctes). Son identifiant système permet de les garder sélectionnables.
+  String get id => identifiant == null || identifiant!.isEmpty
+      ? '$locale::$nom'
+      : '$locale::$nom::$identifiant';
 
-  Map<String, String> toTtsMap() => {'name': nom, 'locale': locale};
+  Map<String, String> toTtsMap() => {
+        'name': nom,
+        'locale': locale,
+        if (identifiant != null && identifiant!.isNotEmpty)
+          'identifier': identifiant!,
+      };
 
   static List<VoixDisponible> filtrerPourLangue(
     Iterable<dynamic> voix, {
@@ -27,14 +43,24 @@ class VoixDisponible {
       if (item is! Map) continue;
       final nom = item['name']?.toString().trim() ?? '';
       final locale = (item['locale'] ?? item['lang'])?.toString().trim() ?? '';
+      final identifiant = item['identifier']?.toString().trim();
+      final qualite = item['quality']?.toString().trim();
       if (nom.isEmpty || !locale.toLowerCase().startsWith(prefixe)) continue;
-      final voix = VoixDisponible(nom: nom, locale: locale);
+      final voix = VoixDisponible(
+        nom: nom,
+        locale: locale,
+        identifiant: identifiant?.isEmpty == true ? null : identifiant,
+        qualite: qualite?.isEmpty == true ? null : qualite,
+      );
       if (identifiants.add(voix.id)) resultat.add(voix);
     }
 
     resultat.sort((a, b) {
       final localeCompare = a.locale.compareTo(b.locale);
-      return localeCompare != 0 ? localeCompare : a.nom.compareTo(b.nom);
+      if (localeCompare != 0) return localeCompare;
+      final nomCompare = a.nom.compareTo(b.nom);
+      if (nomCompare != 0) return nomCompare;
+      return (a.qualite ?? '').compareTo(b.qualite ?? '');
     });
     return resultat;
   }
@@ -63,6 +89,9 @@ class AnnonceVocaleService {
   static const String _cleLangue = 'pointage_annonce_vocale_langue_v1';
   static const String _cleNomVoix = 'pointage_annonce_vocale_nom_v1';
   static const String _cleLocaleVoix = 'pointage_annonce_vocale_locale_v1';
+  static const String _cleIdentifiantVoix =
+      'pointage_annonce_vocale_identifiant_v1';
+  static const String _cleQualiteVoix = 'pointage_annonce_vocale_qualite_v1';
 
   final FlutterTts _tts = FlutterTts();
 
@@ -76,7 +105,12 @@ class AnnonceVocaleService {
       langue: langue,
       voix: nom == null || locale == null
           ? null
-          : VoixDisponible(nom: nom, locale: locale),
+          : VoixDisponible(
+              nom: nom,
+              locale: locale,
+              identifiant: prefs.getString(_cleIdentifiantVoix),
+              qualite: prefs.getString(_cleQualiteVoix),
+            ),
     );
   }
 
@@ -118,9 +152,21 @@ class AnnonceVocaleService {
     if (voix == null) {
       await prefs.remove(_cleNomVoix);
       await prefs.remove(_cleLocaleVoix);
+      await prefs.remove(_cleIdentifiantVoix);
+      await prefs.remove(_cleQualiteVoix);
     } else {
       await prefs.setString(_cleNomVoix, voix.nom);
       await prefs.setString(_cleLocaleVoix, voix.locale);
+      if (voix.identifiant == null) {
+        await prefs.remove(_cleIdentifiantVoix);
+      } else {
+        await prefs.setString(_cleIdentifiantVoix, voix.identifiant!);
+      }
+      if (voix.qualite == null) {
+        await prefs.remove(_cleQualiteVoix);
+      } else {
+        await prefs.setString(_cleQualiteVoix, voix.qualite!);
+      }
     }
   }
 
