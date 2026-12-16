@@ -43,8 +43,10 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'borne_service.dart';
 import 'connectivity_service.dart';
 import 'heure_pointage.dart';
+import 'semaine_pause_transition.dart';
 import 'trusted_punch_service.dart';
 
 class PauseService {
@@ -59,6 +61,16 @@ class PauseService {
   static const List<String> motifs = ['Repas', 'Personnelle', 'Urgence'];
 
   static SupabaseClient get _sb => Supabase.instance.client;
+
+  // Option de transition volontairement coupée jusqu'à la livraison des RPC,
+  // à la revue des droits et à la recette conjointe avec l'équipe base.
+  static const bool semaineVersionneePauseActive = false;
+
+  static final SemainePauseTransition _lecteurPausePrevue =
+      SemainePauseTransition(
+    actif: semaineVersionneePauseActive,
+    appelRpc: (fonction, params) => _sb.rpc(fonction, params: params),
+  );
 
   // ── Stockage local (Hive) ────────────────────────────────────────────────
   //   Boîte « état » : 'etat:<employeeId>' → la pause ouverte (ou rien).
@@ -122,6 +134,7 @@ class PauseService {
     String? nom,
     String? matricule,
     String? motif,
+    bool depuisBorne = false,
   }) async {
     final file = await _boiteFile();
     final etats = await _boiteEtat();
@@ -132,8 +145,11 @@ class PauseService {
     //    prévue à 17:12 » même après une coupure réseau. En ligne seulement
     //    (la grille est calculée par la base) ; jamais de valeur inventée.
     int? prevueMinutes;
-    final prevue =
-        await pausePrevue(employeeId: employeeId, enterpriseId: enterpriseId);
+    final prevue = await pausePrevue(
+      employeeId: employeeId,
+      enterpriseId: enterpriseId,
+      mode: depuisBorne ? PauseLectureMode.borne : PauseLectureMode.salarie,
+    );
     if (prevue['trouvee'] == true) {
       prevueMinutes = (prevue['minutes'] as num?)?.toInt();
     }
@@ -568,41 +584,39 @@ class PauseService {
   /// (`encheck_pause_prevue` : affectation individuelle → grille liée →
   /// défaut de l'entreprise). L'app ne lit JAMAIS les plannings elle-même.
   ///
-  /// Renvoie `{trouvee: true, debut: '12:00', fin: '13:00', minutes: 60}`
-  /// ou `{trouvee: false}` — jamais d'exception.
+  /// Pas de cache local pour cette lecture : une correction du planning le
+  /// même jour doit être visible au prochain rafraîchissement. En cas
+  /// d'absence de réseau ou d'erreur, `etat: indisponible` distingue
+  /// l'impossibilité de lire d'une réponse connue sans pause. Aucune durée
+  /// périmée n'est inventée.
   static Future<Map<String, dynamic>> pausePrevue({
     required String employeeId,
     required String? enterpriseId,
+    PauseLectureMode mode = PauseLectureMode.salarie,
   }) async {
-    if (!ConnectivityService.isOnline) return {'trouvee': false};
-    if (enterpriseId == null || enterpriseId.isEmpty) {
-      return {'trouvee': false};
+    if (!ConnectivityService.isOnline) {
+      return {
+        'ok': false,
+        'systeme': 'inconnu',
+        'etat': 'indisponible',
+        'trouvee': false,
+      };
     }
-    try {
-      final jour = HeurePointage.jourDePointage(
-          {'check_time': instantDeConfiance().toIso8601String()});
-      // Le créneau du jour est mémorisé (clé « prevue:<emp>:<jour> ») : le
-      // bandeau se rafraîchit chaque minute, sans re-demander la grille à
-      // chaque fois (exigence énergie). Relu à chaque démarrage de l'app.
-      final box = await _boiteEtat();
-      final cle = 'prevue:$employeeId:$jour';
-      final cache = box.get(cle);
-      if (cache is Map) return Map<String, dynamic>.from(cache);
-
-      final res = await _sb.rpc('encheck_pause_prevue', params: {
-        'p_employee': employeeId,
-        'p_enterprise': enterpriseId,
-        'p_jour': jour,
-      });
-      final lu = res is Map ? Map<String, dynamic>.from(res) : {'trouvee': false};
-      try {
-        await box.put(cle, lu);
-      } catch (_) {}
-      return lu;
-    } catch (e) {
-      print('⚠️ encheck_pause_prevue : $e');
-      return {'trouvee': false};
-    }
+    // Le contrat provisoire exige p_jour. Ce calcul est le jour civil de
+    // l'entreprise; il ne résout pas à lui seul le rattachement d'une garde de
+    // nuit. Garder l'option coupée tant que le serveur/métier n'a pas confirmé
+    // cette convention pour les équipes qui traversent minuit.
+    final jour = HeurePointage.jourDePointage(
+        {'check_time': instantDeConfiance().toIso8601String()});
+    return _lecteurPausePrevue.lire(
+      jeton: mode == PauseLectureMode.borne
+          ? BorneService.jetonBorne
+          : TrustedPunchService.jeton,
+      employeeId: employeeId,
+      enterpriseId: enterpriseId,
+      jour: jour,
+      mode: mode,
+    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════

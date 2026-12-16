@@ -49,6 +49,7 @@ import '../services/photo_service_interface.dart';
 import '../services/geofencing_service.dart';
 import '../services/heure_pointage.dart';   // ⭐ LIVRAISON 21
 import '../services/pause_service.dart'; // ⏸ VISIBILITÉ DES PAUSES — le bouton du haut de l'écran
+import '../services/semaine_pause_transition.dart';
 import '../services/trusted_punch_service.dart';   // ⭐ LIVRAISON 22
 import '../services/mesure_perf.dart'; // ⏱ LOT 1 VITESSE — mesure p50/p95 du retour à l'accueil
 import '../services/annonce_vocale_service.dart';
@@ -1333,6 +1334,7 @@ class _PointageScreenState extends State<PointageScreen> {
                                 nom: nom,
                                 matricule: matricule,
                                 motif: motifChoisi,
+                                depuisBorne: _kioskMode,
                               );
                             }
                             if (!ctx.mounted) return;
@@ -5303,6 +5305,7 @@ class _PointageScreenState extends State<PointageScreen> {
         enterpriseId: entrepriseId,
         nom: nom,
         matricule: employe['matricule']?.toString(),
+        depuisBorne: _kioskMode,
       );
     }
     if (!mounted) return;
@@ -6573,6 +6576,9 @@ class _PointageScreenState extends State<PointageScreen> {
       final res = await PauseService.pausePrevue(
         employeeId: employeId,
         enterpriseId: pause['enterprise_id'] as String?,
+        mode: _kioskMode
+            ? PauseLectureMode.borne
+            : PauseLectureMode.salarie,
       );
       if (res['trouvee'] == true) return (res['minutes'] as num?)?.toInt();
     } catch (_) {}

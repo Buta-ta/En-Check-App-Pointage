@@ -759,6 +759,18 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                   fontStyle: FontStyle.italic,
                 ),
               ),
+            ] else if (_pausePrevue?['etat'] == 'indisponible' ||
+                _pausePrevue?['etat'] == 'inconnu' ||
+                _pausePrevue?['etat'] == 'session') ...[
+              const SizedBox(height: 8),
+              Text(
+                'Horaire de pause indisponible — vérifiez la connexion.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _palette.texteSecondaire,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
             ],
 
             // ⭐ §3.3 : « En pause depuis 1:51 · dépassement de 21 min » —
