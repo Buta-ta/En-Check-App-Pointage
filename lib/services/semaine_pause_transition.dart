@@ -7,6 +7,14 @@ typedef PauseRpc = Future<dynamic> Function(
   String function,
   Map<String, dynamic> params,
 );
+class IdentiteSalarie {
+  const IdentiteSalarie({required this.employeeId, this.enterpriseId});
+
+  final String employeeId;
+  final String? enterpriseId;
+}
+
+typedef ResoudreSalarieJeton = Future<IdentiteSalarie?> Function(String jeton);
 
 enum PauseLectureMode { salarie, borne }
 
@@ -14,6 +22,7 @@ class SemainePauseTransition {
   const SemainePauseTransition({
     required this.appelRpc,
     required this.actif,
+    this.resoudreSalarieJeton,
   });
 
   static const String rpcSalarie = 'encheck_semaine_transition_pause_salarie';
@@ -23,6 +32,7 @@ class SemainePauseTransition {
   /// Faux par défaut et ne doit être activé qu'après validation de la recette.
   final bool actif;
   final PauseRpc appelRpc;
+  final ResoudreSalarieJeton? resoudreSalarieJeton;
 
   Future<Map<String, dynamic>> lire({
     required String? jeton,
@@ -33,8 +43,31 @@ class SemainePauseTransition {
   }) async {
     if (!_jourValide(jour)) return _indisponible('inconnu');
 
-    // Mode provisoire : aucun appel aux RPC prototypes tant que l'option est
-    // désactivée. On conserve le lecteur historique actuel.
+    if (mode == PauseLectureMode.salarie) {
+      if (jeton == null || jeton.isEmpty || resoudreSalarieJeton == null) {
+        return _indisponible('session');
+      }
+      try {
+        final titulaire = await resoudreSalarieJeton!(jeton);
+        final bonSalarie = titulaire != null &&
+            titulaire.employeeId.trim().toLowerCase() ==
+                employeeId.trim().toLowerCase();
+        final bonneEntreprise = enterpriseId == null ||
+            (titulaire?.enterpriseId?.trim().toLowerCase() ==
+                enterpriseId.trim().toLowerCase());
+        if (!bonSalarie || !bonneEntreprise) {
+          return _indisponible('session');
+        }
+      } catch (_) {
+        // Sans identité vérifiée, ne jamais lire l'employee_id fourni par
+        // l'écran avec l'ancienne RPC (ni consulter les nouveaux horaires).
+        return _indisponible('session');
+      }
+    }
+
+    // Mode provisoire : aucun appel aux RPC prototypes tant que l'option
+    // reste désactivée. Pour un salarié, la correspondance du jeton reste
+    // obligatoire avant l'ancienne RPC.
     if (!actif) {
       return _lireAncien(
         employeeId: employeeId,
@@ -105,9 +138,9 @@ class SemainePauseTransition {
       return {
         ...reponse,
         'ok': reponse['ok'] ?? true,
-        'etat': reponse['etat'] is String
-            ? reponse['etat']
-            : (reponse['trouvee'] == true ? 'prevue' : 'sans_pause'),
+        // La RPC historique peut renvoyer trouvee:false après une erreur
+        // interne; ce résultat ne prouve donc pas l'absence de pause.
+        'etat': reponse['trouvee'] == true ? 'prevue' : 'inconnu',
         'systeme': 'ancien',
       };
     } catch (_) {

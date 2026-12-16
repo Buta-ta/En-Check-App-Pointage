@@ -8,16 +8,42 @@ void main() {
   const employee = 'employee-test';
   const enterprise = 'enterprise-test';
 
+  SemainePauseTransition creerLecteur({
+    required bool actif,
+    required PauseRpc appelRpc,
+    ResoudreSalarieJeton? resoudreSalarieJeton,
+  }) =>
+      SemainePauseTransition(
+        actif: actif,
+        appelRpc: appelRpc,
+        resoudreSalarieJeton: resoudreSalarieJeton ??
+            ((_) async => const IdentiteSalarie(
+                  employeeId: employee,
+                  enterpriseId: enterprise,
+                )),
+      );
+
   group('SemainePauseTransition', () {
     test('l’option de transition en production reste désactivée', () {
       expect(PauseService.semaineVersionneePauseActive, isFalse);
     });
 
-    test('option désactivée : utilise uniquement l’ancienne RPC', () async {
+    test('option désactivée : ancienne RPC après correspondance du jeton',
+        () async {
       final appels = <String>[];
-      final lecteur = SemainePauseTransition(
+      final ordre = <String>[];
+      final lecteur = creerLecteur(
         actif: false,
+        resoudreSalarieJeton: (jetonRecu) async {
+          ordre.add('identite');
+          expect(jetonRecu, jeton);
+          return const IdentiteSalarie(
+            employeeId: employee,
+            enterpriseId: enterprise,
+          );
+        },
         appelRpc: (fonction, params) async {
+          ordre.add(fonction);
           appels.add(fonction);
           expect(params, {
             'p_employee': employee,
@@ -37,13 +63,72 @@ void main() {
       );
 
       expect(appels, [SemainePauseTransition.rpcAncienne]);
-      expect(resultat['etat'], 'sans_pause');
+      expect(ordre, ['identite', SemainePauseTransition.rpcAncienne]);
+      expect(resultat['etat'], 'inconnu');
       expect(resultat['systeme'], 'ancien');
+    });
+
+    test('jeton salarié d’une autre personne : bloque aussi l’ancienne RPC',
+        () async {
+      var ancienAppelee = false;
+      final lecteur = creerLecteur(
+        actif: false,
+        resoudreSalarieJeton: (_) async => const IdentiteSalarie(
+          employeeId: 'autre-personne',
+          enterpriseId: enterprise,
+        ),
+        appelRpc: (fonction, params) async {
+          if (fonction == SemainePauseTransition.rpcAncienne) {
+            ancienAppelee = true;
+          }
+          return {'trouvee': true};
+        },
+      );
+
+      final resultat = await lecteur.lire(
+        jeton: jeton,
+        employeeId: employee,
+        enterpriseId: enterprise,
+        jour: jour,
+        mode: PauseLectureMode.salarie,
+      );
+
+      expect(resultat['etat'], 'session');
+      expect(ancienAppelee, isFalse);
+    });
+
+    test('même salarié mais entreprise différente : bloque l’ancienne RPC',
+        () async {
+      var ancienAppelee = false;
+      final lecteur = creerLecteur(
+        actif: false,
+        resoudreSalarieJeton: (_) async => const IdentiteSalarie(
+          employeeId: employee,
+          enterpriseId: 'autre-entreprise',
+        ),
+        appelRpc: (fonction, params) async {
+          if (fonction == SemainePauseTransition.rpcAncienne) {
+            ancienAppelee = true;
+          }
+          return {'trouvee': true};
+        },
+      );
+
+      final resultat = await lecteur.lire(
+        jeton: jeton,
+        employeeId: employee,
+        enterpriseId: enterprise,
+        jour: jour,
+        mode: PauseLectureMode.salarie,
+      );
+
+      expect(resultat['etat'], 'session');
+      expect(ancienAppelee, isFalse);
     });
 
     test('salarié : utilise son jeton et ne transmet pas l’identifiant employé',
         () async {
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           expect(fonction, SemainePauseTransition.rpcSalarie);
@@ -72,7 +157,7 @@ void main() {
     });
 
     test('borne : transmet le jeton borne et la personne ciblée', () async {
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           expect(fonction, SemainePauseTransition.rpcBorne);
@@ -101,7 +186,7 @@ void main() {
       test('ne transforme pas l’état versionné $etat en ancienne lecture',
           () async {
         var appelsAnciens = 0;
-        final lecteur = SemainePauseTransition(
+        final lecteur = creerLecteur(
           actif: true,
           appelRpc: (fonction, params) async {
             if (fonction == SemainePauseTransition.rpcAncienne) {
@@ -127,7 +212,7 @@ void main() {
     test('ancien système : seule cette réponse autorise l’ancienne RPC',
         () async {
       final appels = <String>[];
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           appels.add(fonction);
@@ -156,7 +241,7 @@ void main() {
 
     test('refus du serveur : pas de repli ancien', () async {
       final appels = <String>[];
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           appels.add(fonction);
@@ -178,7 +263,7 @@ void main() {
 
     test('réponse versionnée mal formée : pas de repli ancien', () async {
       final appels = <String>[];
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           appels.add(fonction);
@@ -207,7 +292,7 @@ void main() {
 
     test('erreur RPC : état indisponible sans repli ancien', () async {
       final appels = <String>[];
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           appels.add(fonction);
@@ -230,7 +315,7 @@ void main() {
     test('jeton absent ou réponse invalide : pas de lecture ancienne',
         () async {
       var nombreAppels = 0;
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           nombreAppels++;
@@ -260,7 +345,7 @@ void main() {
 
     test('jour mal formé : ne lance aucune RPC', () async {
       var nombreAppels = 0;
-      final lecteur = SemainePauseTransition(
+      final lecteur = creerLecteur(
         actif: true,
         appelRpc: (fonction, params) async {
           nombreAppels++;

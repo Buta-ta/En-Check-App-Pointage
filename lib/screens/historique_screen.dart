@@ -764,7 +764,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                 _pausePrevue?['etat'] == 'session') ...[
               const SizedBox(height: 8),
               Text(
-                'Horaire de pause indisponible — vérifiez la connexion.',
+                'Horaire de pause non vérifiable.',
                 style: TextStyle(
                   fontSize: 12,
                   color: _palette.texteSecondaire,

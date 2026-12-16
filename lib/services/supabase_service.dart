@@ -150,8 +150,10 @@ class SupabaseService {
   /// `{ok:false, raison}`. Les erreurs techniques (réseau, SQL, fonction
   /// absente) reviennent en `{ok:false, erreur_technique}` — jamais
   /// transformées en succès ni en liste vide (contrat Admin).
-  static Future<Map<String, dynamic>> getProfilJeton() async {
-    final jeton = TrustedPunchService.jeton;
+  static Future<Map<String, dynamic>> getProfilJeton({
+    String? jetonImpose,
+  }) async {
+    final jeton = jetonImpose ?? TrustedPunchService.jeton;
     if (jeton == null || jeton.isEmpty) {
       return {'ok': false, 'raison': 'jeton_invalide'};
     }

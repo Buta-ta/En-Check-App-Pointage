@@ -47,6 +47,7 @@ import 'borne_service.dart';
 import 'connectivity_service.dart';
 import 'heure_pointage.dart';
 import 'semaine_pause_transition.dart';
+import 'supabase_service.dart';
 import 'trusted_punch_service.dart';
 
 class PauseService {
@@ -70,6 +71,17 @@ class PauseService {
       SemainePauseTransition(
     actif: semaineVersionneePauseActive,
     appelRpc: (fonction, params) => _sb.rpc(fonction, params: params),
+    resoudreSalarieJeton: (jeton) async {
+      final profil = await SupabaseService.getProfilJeton(jetonImpose: jeton);
+      if (profil['ok'] != true || profil['employee'] is! Map) return null;
+      final employee = Map<String, dynamic>.from(profil['employee'] as Map);
+      final id = employee['id']?.toString();
+      if (id == null || id.isEmpty) return null;
+      return IdentiteSalarie(
+        employeeId: id,
+        enterpriseId: employee['enterprise_id']?.toString(),
+      );
+    },
   );
 
   // ── Stockage local (Hive) ────────────────────────────────────────────────
