@@ -65,8 +65,10 @@ class PauseService {
 
   static SupabaseClient get _sb => Supabase.instance.client;
 
-  // Option de transition volontairement coupée jusqu'à la livraison des RPC,
-  // à la revue des droits et à la recette conjointe avec l'équipe base.
+  // Verrou global du client : même si le sélecteur serveur annonce un mode
+  // session pour une entreprise, le lecteur reste inerte tant que les RPC de
+  // session, leurs droits et la recette Pointage ne sont pas validés. Le choix
+  // historique/session lui-même est fourni par entreprise par le serveur.
   static const bool semaineVersionneePauseActive = false;
 
   static final SemainePauseTransition _lecteurPausePrevue =
@@ -678,27 +680,16 @@ class PauseService {
         mode == PauseLectureMode.borne
             ? BorneService.jetonBorne
             : TrustedPunchService.jeton;
-    if (!semaineVersionneePauseActive) {
-      // Compatibilité explicite, pas un repli de la voie session : l'option
-      // étant coupée, conserver la lecture historique déjà utilisée par les
-      // parcours salarié et borne. Cette date n'est jamais envoyée à lireSession.
-      final jour = HeurePointage.jourDePointage({
-        'check_time': instantDeConfiance().toIso8601String(),
-      });
-      return _lecteurPausePrevue.lire(
-        jeton: jeton,
-        employeeId: employeeId,
-        enterpriseId: enterpriseId,
-        jour: jour,
-        mode: mode,
-      );
-    }
-    // La RPC session choisit le pointage d'entrée côté serveur. Aucun jour
-    // civil ni instant de la tablette n'est transmis pour cette voie.
-    return _lecteurPausePrevue.lireSession(
+    // Ce jour n'est utilisé que si le sélecteur serveur répond explicitement
+    // `mode: historique`. Le lecteur session n'en reçoit jamais la valeur.
+    final jourHistorique = HeurePointage.jourDePointage({
+      'check_time': instantDeConfiance().toIso8601String(),
+    });
+    return _lecteurPausePrevue.lireSelonModeEntreprise(
       jeton: jeton,
       employeeId: employeeId,
       enterpriseId: enterpriseId,
+      jourHistorique: jourHistorique,
       mode: mode,
     );
   }
@@ -1009,8 +1000,9 @@ class PauseService {
     required bool trouvee,
     required int? prevueMinutes,
     required int toleranceMinutes,
+    bool? planningActif,
   }) {
-    if (etat == 'desactive') return rappelMinutes;
+    if (etat == 'desactive' || planningActif == false) return rappelMinutes;
     if (etat != 'prevue' ||
         !trouvee ||
         prevueMinutes == null ||

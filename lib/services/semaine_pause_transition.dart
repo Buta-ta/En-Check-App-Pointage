@@ -1,8 +1,8 @@
 /// Client préparatoire au contrat de lecture de pause par système de planning.
 ///
-/// Le raccordement reste désactivé en production tant que les RPC privées ne
-/// sont pas déployées et validées par l'équipe base. Cette classe est séparée
-/// de Supabase pour tester le routage avec des réponses simulées.
+/// Le sélecteur par entreprise est publié; les RPC de session et leurs droits
+/// restent à livrer. Le mode session demeure donc désactivé. Cette classe est
+/// séparée de Supabase pour tester le routage avec des réponses simulées.
 typedef PauseRpc =
     Future<dynamic> Function(String function, Map<String, dynamic> params);
 
@@ -77,6 +77,8 @@ class SemainePauseTransition {
     this.etatReseauPointages,
   });
 
+  static const String rpcModeSalarie = 'encheck_mode_pause_salarie';
+  static const String rpcModeBorne = 'encheck_mode_pause_borne';
   static const String rpcSessionSalarie =
       'encheck_semaine_pause_session_salarie';
   static const String rpcSessionBorne = 'encheck_semaine_pause_session_borne';
@@ -172,6 +174,125 @@ class SemainePauseTransition {
       }
       if (erreurLecture != null) return _indisponible('indisponible');
       return resultat ?? _indisponible('inconnu');
+    } catch (_) {
+      return _indisponible('indisponible');
+    }
+  }
+
+  /// Appelle le sélecteur serveur à chaque lecture : aucune autorisation de
+  /// mode n'est conservée en cache. Seul `mode: historique` route vers l'ancien
+  /// lecteur; une erreur, une réponse invalide ou un mode inconnu n'y retombe
+  /// jamais. Le mode session reste aussi protégé par le verrou client [actif].
+  Future<Map<String, dynamic>> lireSelonModeEntreprise({
+    required String? jeton,
+    required String employeeId,
+    required String? enterpriseId,
+    required String jourHistorique,
+    required PauseLectureMode mode,
+  }) async {
+    final selection = await _selectionnerMode(
+      jeton: jeton,
+      employeeId: employeeId,
+      enterpriseId: enterpriseId,
+      mode: mode,
+    );
+    if (selection['ok'] != true) return selection;
+
+    final planningActif = selection['planning_actif'] as bool;
+    final modeServeur = selection['mode'] as String;
+    if (modeServeur == 'historique') {
+      if (!_jourValide(jourHistorique)) return _indisponible('inconnu');
+      final resultat = await _lireAncien(
+        employeeId: employeeId,
+        enterpriseId: enterpriseId,
+        jour: jourHistorique,
+      );
+      return {
+        ...resultat,
+        'mode_lecteur': 'historique',
+        'planning_actif': planningActif,
+      };
+    }
+
+    if (modeServeur == 'session') {
+      if (!actif) {
+        return {
+          ..._indisponible('lecteur_desactive'),
+          'mode_lecteur': 'session',
+          'planning_actif': planningActif,
+        };
+      }
+      final resultat = await lireSession(
+        jeton: jeton,
+        employeeId: employeeId,
+        enterpriseId: enterpriseId,
+        mode: mode,
+      );
+      return {
+        ...resultat,
+        'mode_lecteur': 'session',
+        'planning_actif': planningActif,
+      };
+    }
+
+    return _indisponible('inconnu');
+  }
+
+  Future<Map<String, dynamic>> _selectionnerMode({
+    required String? jeton,
+    required String employeeId,
+    required String? enterpriseId,
+    required PauseLectureMode mode,
+  }) async {
+    if (etatReseauPointages?.call() != true) {
+      return _indisponible('indisponible');
+    }
+    if (jeton == null ||
+        jeton.trim().isEmpty ||
+        employeeId.trim().isEmpty ||
+        enterpriseId == null ||
+        enterpriseId.trim().isEmpty) {
+      return _indisponible('session');
+    }
+    if (mode == PauseLectureMode.salarie &&
+        !await _verifierTitulaire(
+          jeton: jeton,
+          employeeId: employeeId,
+          enterpriseId: enterpriseId,
+        )) {
+      return _indisponible('session');
+    }
+
+    try {
+      final fonction = mode == PauseLectureMode.borne
+          ? rpcModeBorne
+          : rpcModeSalarie;
+      final brut = await appelRpc(fonction, {'p_jeton': jeton});
+      if (brut is! Map) return _indisponible('inconnu');
+      final reponse = Map<String, dynamic>.from(brut);
+      if (reponse['ok'] == false) return _indisponible('session');
+      if (reponse['ok'] != true) return _indisponible('inconnu');
+
+      final entrepriseServeur = reponse['enterprise_id'];
+      final planningActif = reponse['planning_actif'];
+      final modeServeur = reponse['mode'];
+      if (entrepriseServeur is! String ||
+          entrepriseServeur.trim().isEmpty ||
+          entrepriseServeur.trim().toLowerCase() !=
+              enterpriseId.trim().toLowerCase()) {
+        return _indisponible('session');
+      }
+      if (planningActif is! bool ||
+          modeServeur is! String ||
+          !['historique', 'session'].contains(modeServeur)) {
+        return _indisponible('inconnu');
+      }
+      return {
+        'ok': true,
+        'enterprise_id': entrepriseServeur,
+        'planning_actif': planningActif,
+        'mode': modeServeur,
+      };
     } catch (_) {
       return _indisponible('indisponible');
     }

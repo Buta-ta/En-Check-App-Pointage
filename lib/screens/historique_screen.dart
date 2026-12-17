@@ -242,6 +242,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
         trouvee: trouvee,
         prevueMinutes: minutes,
         toleranceMinutes: tolerance,
+        planningActif: prevue?['planning_actif'] as bool?,
       );
 
       if (!mounted) return;
@@ -451,8 +452,10 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     final etat = _pauseEtat;
     if (etat == null || etat['debut'] == null) return;
     final etatPrevision = _pausePrevue?['etat'];
+    final planningDesactive =
+        etatPrevision == 'desactive' || _pausePrevue?['planning_actif'] == false;
     final rappelAutorise =
-        etatPrevision == 'desactive' ||
+        planningDesactive ||
         (etatPrevision == 'prevue' && _pausePrevue?['trouvee'] == true);
     if (_pausePrevue == null || !rappelAutorise) return;
     final debut = HeurePointage.instantDe(etat['debut'] as String);
@@ -464,7 +467,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            etatPrevision == 'desactive'
+            planningDesactive
                 ? 'Rappel indicatif (planning désactivé) : toujours en pause ? Touche « Je reprends » si tu es de retour.'
                 : 'Toujours en pause ? Touche « Je reprends » si tu es de retour.',
             style: TextStyle(color: _palette.surPrimaire),
@@ -835,10 +838,12 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                 _pausePrevue?['etat'] == 'inconnu' ||
                 _pausePrevue?['etat'] == 'session' ||
                 _pausePrevue?['etat'] == 'synchronisation' ||
-                _pausePrevue?['etat'] == 'desactive') ...[
+                _pausePrevue?['etat'] == 'desactive' ||
+                _pausePrevue?['planning_actif'] == false) ...[
               const SizedBox(height: 8),
               Text(
-                _pausePrevue?['etat'] == 'desactive'
+                (_pausePrevue?['etat'] == 'desactive' ||
+                        _pausePrevue?['planning_actif'] == false)
                     ? 'Planning désactivé.'
                     : _pausePrevue?['etat'] == 'synchronisation'
                     ? 'Pointages à synchroniser — horaire à vérifier.'

@@ -1104,6 +1104,7 @@ class _PointageScreenState extends State<PointageScreen> {
                 : null;
         p['prevue_minutes'] = prevue;
         p['prevue_etat'] = prevision['etat'];
+        p['prevue_planning_actif'] = prevision['planning_actif'];
         p['prevue_verification'] = prevision['verification'];
         final ecart = prevue == null ? null : dureeMin - prevue;
         p['ecart_minutes'] = ecart;
@@ -1119,15 +1120,17 @@ class _PointageScreenState extends State<PointageScreen> {
                 ? 'En pause depuis ${_dureeHM(Duration(minutes: dureeMin < 0 ? 0 : dureeMin))}'
                     ' · dépassement de $ecart min'
                 : null;
+        final planningActif = prevision['planning_actif'] as bool?;
         final seuilRappel = PauseService.seuilRappelPause(
           etat: prevision['etat'] as String?,
           trouvee: prevision['trouvee'] == true,
           prevueMinutes: prevue,
           toleranceMinutes: tolerance,
+          planningActif: planningActif,
         );
         p['rappel'] = seuilRappel != null && dureeMin >= seuilRappel;
         p['rappel_generique'] =
-            prevision['etat'] == 'desactive' &&
+            (prevision['etat'] == 'desactive' || planningActif == false) &&
             seuilRappel != null &&
             dureeMin >= seuilRappel;
       }
@@ -5290,7 +5293,8 @@ class _PointageScreenState extends State<PointageScreen> {
                 ),
               ),
             ] else if (pause['prevue_minutes'] == null &&
-                pause['prevue_etat'] == 'desactive') ...[
+                (pause['prevue_etat'] == 'desactive' ||
+                    pause['prevue_planning_actif'] == false)) ...[
               const SizedBox(height: 4),
               const Text(
                 'Planning désactivé.',
@@ -7250,7 +7254,8 @@ class _PointageScreenState extends State<PointageScreen> {
     final dureePrevue =
         prevue != null
             ? ' (prévue ${_dureeHM(Duration(minutes: prevue))})'
-            : prevision['etat'] == 'desactive'
+            : (prevision['etat'] == 'desactive' ||
+                    prevision['planning_actif'] == false)
             ? ' (planning désactivé)'
             : prevision['etat'] == 'sans_pause'
             ? ' (aucune pause prévue)'
