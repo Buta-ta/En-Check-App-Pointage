@@ -46,8 +46,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'borne_service.dart';
 import 'connectivity_service.dart';
 import 'heure_pointage.dart';
+import 'local_database.dart';
 import 'semaine_pause_transition.dart';
 import 'supabase_service.dart';
+import 'sync_service.dart';
 import 'trusted_punch_service.dart';
 
 class PauseService {
@@ -71,6 +73,20 @@ class PauseService {
       SemainePauseTransition(
     actif: semaineVersionneePauseActive,
     appelRpc: (fonction, params) => _sb.rpc(fonction, params: params),
+    synchroniserFilePointages: () async {
+      if (!ConnectivityService.isOnline) return false;
+      await SyncService.synchroniserPointages();
+      final instantane = await LocalDatabase.instantaneFilePointages(
+        enLigne: ConnectivityService.isOnline,
+      );
+      return instantane['enLigne'] == true &&
+          instantane['etat'] == 'synchronise' &&
+          instantane['enAttente'] == 0;
+    },
+    capturerFilePointages: () => LocalDatabase.instantaneFilePointages(
+      enLigne: ConnectivityService.isOnline,
+    ),
+    etatReseauPointages: () => ConnectivityService.isOnline,
     resoudreSalarieJeton: (jeton) async {
       final profil = await SupabaseService.getProfilJeton(jetonImpose: jeton);
       if (profil['ok'] != true || profil['employee'] is! Map) return null;
@@ -165,6 +181,12 @@ class PauseService {
     if (prevue['trouvee'] == true) {
       prevueMinutes = (prevue['minutes'] as num?)?.toInt();
     }
+    final prevueCacheVerifiee = prevue['systeme'] == 'versionne' &&
+        prevue['etat'] == 'prevue' &&
+        prevue['revisions_verifiees'] == true &&
+        prevue['file_synchronisee'] == true &&
+        prevue['session'] == 'entree_serveur' &&
+        prevue['cle_cache'] is String;
 
     final etat = {
       'employee_id': employeeId,
@@ -175,7 +197,17 @@ class PauseService {
       'motif': motif,
       'pause_id': null,
       'rappel_le': null,
+      // L'aperçu lié à la pause ouverte garde son périmètre et ses versions.
+      // Les anciens caches sans ces champs sont considérés comme périmés.
       'prevue_minutes': prevueMinutes,
+      'prevue_etat': prevue['etat'] ?? 'indisponible',
+      'prevue_systeme': prevue['systeme'] ?? 'inconnu',
+      'prevue_jour': prevue['jour'],
+      'prevue_entree': prevue['entree'],
+      'prevue_revision_horaire': prevue['revision_horaire'],
+      'prevue_revision_parametres': prevue['revision_parametres'],
+      'prevue_cle_cache': prevue['cle_cache'],
+      'prevue_cache_verifiee': prevueCacheVerifiee,
     };
 
     // 1. La file d'attente d'abord (c'est elle la vérité à renvoyer)…
@@ -606,6 +638,17 @@ class PauseService {
     required String? enterpriseId,
     PauseLectureMode mode = PauseLectureMode.salarie,
   }) async {
+    if (!semaineVersionneePauseActive) {
+      // L'intégration de session reste désactivée. Ne pas appeler directement
+      // l'ancienne RPC avec un jour civil/client; la lecture legacy n'est
+      // permise que par un aiguillage serveur explicite dans lireSession.
+      return {
+        'ok': false,
+        'systeme': 'inconnu',
+        'etat': 'desactive',
+        'trouvee': false,
+      };
+    }
     if (!ConnectivityService.isOnline) {
       return {
         'ok': false,
@@ -614,19 +657,15 @@ class PauseService {
         'trouvee': false,
       };
     }
-    // Le contrat provisoire exige p_jour. Ce calcul est le jour civil de
-    // l'entreprise; il ne résout pas à lui seul le rattachement d'une garde de
-    // nuit. Garder l'option coupée tant que le serveur/métier n'a pas confirmé
-    // cette convention pour les équipes qui traversent minuit.
-    final jour = HeurePointage.jourDePointage(
-        {'check_time': instantDeConfiance().toIso8601String()});
-    return _lecteurPausePrevue.lire(
-      jeton: mode == PauseLectureMode.borne
-          ? BorneService.jetonBorne
-          : TrustedPunchService.jeton,
+    final jeton = mode == PauseLectureMode.borne
+        ? BorneService.jetonBorne
+        : TrustedPunchService.jeton;
+    // La RPC session choisit le pointage d'entrée côté serveur. Aucun jour
+    // civil ni instant de la tablette n'est transmis pour cette voie.
+    return _lecteurPausePrevue.lireSession(
+      jeton: jeton,
       employeeId: employeeId,
       enterpriseId: enterpriseId,
-      jour: jour,
       mode: mode,
     );
   }
@@ -916,6 +955,23 @@ class PauseService {
   /// connu, le rappel devient le dépassement (durée − créneau STRICTEMENT >
   /// tolérance) plutôt qu'un délai fixe ; sans créneau, l'ancien délai de
   /// 75 min (LOT D) reste la seule règle honnête.
+  /// Seuil de rappel pour les écrans historiques. Un planning désactivé
+  /// conserve le rappel générique existant, clairement distinct d'une
+  /// prévision; toute réponse incertaine ou absence confirmée ne déclenche rien.
+  static int? seuilRappelPause({
+    required String? etat,
+    required bool trouvee,
+    required int? prevueMinutes,
+    required int toleranceMinutes,
+  }) {
+    if (etat == 'desactive') return rappelMinutes;
+    if (etat != 'prevue' || !trouvee ||
+        prevueMinutes == null || prevueMinutes <= 0) {
+      return null;
+    }
+    return prevueMinutes + toleranceMinutes;
+  }
+
   static bool rappelSensGrille({
     required DateTime debutUtc,
     int? prevueMinutes,

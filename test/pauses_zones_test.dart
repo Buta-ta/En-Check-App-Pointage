@@ -157,4 +157,61 @@ void main() {
       );
     });
   });
+
+  group('seuilRappelPause — aucun repli sur une lecture incertaine', () {
+    test('le module explicitement désactivé conserve le rappel générique', () {
+      expect(
+        PauseService.seuilRappelPause(
+          etat: 'desactive',
+          trouvee: false,
+          prevueMinutes: null,
+          toleranceMinutes: 15,
+        ),
+        PauseService.rappelMinutes,
+      );
+    });
+
+    test('une prévision connue utilise créneau et tolérance', () {
+      expect(
+        PauseService.seuilRappelPause(
+          etat: 'prevue',
+          trouvee: true,
+          prevueMinutes: 60,
+          toleranceMinutes: 15,
+        ),
+        75,
+      );
+    });
+
+    test('inconnu, réseau, session, garde ou absence ne déclenchent rien', () {
+      for (final etat in [
+        'inconnu',
+        'indisponible',
+        'session',
+        'synchronisation',
+        'sans_pause',
+        'repos',
+      ]) {
+        expect(
+          PauseService.seuilRappelPause(
+            etat: etat,
+            trouvee: false,
+            prevueMinutes: null,
+            toleranceMinutes: 15,
+          ),
+          isNull,
+          reason: 'etat=$etat',
+        );
+      }
+      expect(
+        PauseService.seuilRappelPause(
+          etat: 'prevue',
+          trouvee: false,
+          prevueMinutes: null,
+          toleranceMinutes: 15,
+        ),
+        isNull,
+      );
+    });
+  });
 }

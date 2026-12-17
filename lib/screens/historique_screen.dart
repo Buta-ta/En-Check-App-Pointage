@@ -90,8 +90,8 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
   String _correctionsEtat = 'chargement'; // chargement|ok|sans_session|session_expiree|indisponible
   List<Map<String, dynamic>> _correctionsDemandes = [];
 
-  /// Seuil de rappel en minutes : dépassement du créneau (prévue + tolérance)
-  /// quand la grille est connue, sinon l'ancien délai de 75 min (§3.3).
+  /// Seuil de rappel en minutes : uniquement le dépassement d'une prévision
+  /// explicitement vérifiée (créneau + tolérance). Pas de seuil de repli.
   int? _rappelSeuilMinutes;
 
   /// Les pointages de la journée EN COURS, du plus ancien au plus récent.
@@ -219,17 +219,23 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
         // Pas de GPS / permission refusée : on n'affiche simplement rien.
       }
 
-      // ⭐ §3.3 : le rappel suit la GRILLE (dépassement du créneau =
-      // prévue + tolérance) plutôt qu'un délai fixe de 75 min.
-      int? rappelSeuil;
-      if (prevue != null && prevue['trouvee'] == true) {
-        final minutes = (prevue['minutes'] as num?)?.toInt();
-        if (minutes != null && minutes > 0) {
-          final tolerance =
-              await PauseService.tolerancePause(entrepriseId ?? '');
-          rappelSeuil = minutes + tolerance;
-        }
-      }
+      // Le rappel suit une prévision explicite. Si le module est désactivé,
+      // conserver seulement le rappel générique historique (75 min); aucun
+      // état incertain, inconnu, repos ou sans_pause n'y retombe.
+      final minutesBrutes = prevue?['minutes'];
+      final minutes = minutesBrutes is num ? minutesBrutes.toInt() : null;
+      final etatPrevision = prevue?['etat'] as String?;
+      final trouvee = prevue?['trouvee'] == true;
+      final tolerance = etatPrevision == 'prevue' && trouvee &&
+              minutes != null && minutes > 0
+          ? await PauseService.tolerancePause(entrepriseId ?? '')
+          : 0;
+      final rappelSeuil = PauseService.seuilRappelPause(
+        etat: etatPrevision,
+        trouvee: trouvee,
+        prevueMinutes: minutes,
+        toleranceMinutes: tolerance,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -404,12 +410,16 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
         employeeId: _fiche['id'] as String, motif: nouveau);
   }
 
-  /// Rappel LOCAL de reprise (75 min) : bannière + SnackBar, jamais une
-  /// alarme, jamais un SMS, jamais une notification payante (fiche LOT D).
+  /// Rappel local après une prévision connue; si le module est désactivé,
+  /// le rappel générique historique reste visible sans inventer de planning.
   void _programmerRappel() {
     _rappelTimer?.cancel();
     final etat = _pauseEtat;
     if (etat == null || etat['debut'] == null) return;
+    final etatPrevision = _pausePrevue?['etat'];
+    final rappelAutorise = etatPrevision == 'desactive' ||
+        (etatPrevision == 'prevue' && _pausePrevue?['trouvee'] == true);
+    if (_pausePrevue == null || !rappelAutorise) return;
     final debut = HeurePointage.instantDe(etat['debut'] as String);
     if (debut == null) return;
 
@@ -418,17 +428,20 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
       setState(() => _rappelAffiche = true);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(
-          'Toujours en pause ? Touche « Je reprends » si tu es de retour.',
+          etatPrevision == 'desactive'
+              ? 'Rappel indicatif (planning désactivé) : toujours en pause ? Touche « Je reprends » si tu es de retour.'
+              : 'Toujours en pause ? Touche « Je reprends » si tu es de retour.',
           style: TextStyle(color: _palette.surPrimaire),
         ),
         backgroundColor: _estSombre ? _palette.primaire : EnCheckColors.terreChaude,
       ));
     }
 
-    // ⭐ §3.3 : « sensé à la grille » — le seuil est le dépassement du
-    //    créneau quand la grille est connue ; sans grille, l'ancien délai
-    //    de 75 min (LOT D) reste la seule règle honnête.
-    final seuilMinutes = _rappelSeuilMinutes ?? PauseService.rappelMinutes;
+    // Une prévision connue donne son seuil de grille; seul l'état explicite
+    // désactivé autorise le rappel générique historique. Les états incertains
+    // ou l'absence de pause n'utilisent jamais ce délai.
+    final seuilMinutes = _rappelSeuilMinutes;
+    if (seuilMinutes == null) return;
     final dureeMinutes =
         DateTime.now().toUtc().difference(debut).inMinutes;
     if (dureeMinutes >= seuilMinutes) {
@@ -759,12 +772,35 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                   fontStyle: FontStyle.italic,
                 ),
               ),
-            ] else if (_pausePrevue?['etat'] == 'indisponible' ||
-                _pausePrevue?['etat'] == 'inconnu' ||
-                _pausePrevue?['etat'] == 'session') ...[
+            ] else if (_pausePrevue?['etat'] == 'sans_pause' ||
+                _pausePrevue?['etat'] == 'repos') ...[
               const SizedBox(height: 8),
               Text(
-                'Horaire de pause non vérifiable.',
+                _pausePrevue?['etat'] == 'repos'
+                    ? 'Jour de repos.'
+                    : 'Aucune pause prévue.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _palette.texteSecondaire,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ] else if (_pausePrevue?['etat'] == 'indisponible' ||
+                _pausePrevue?['etat'] == 'inconnu' ||
+                _pausePrevue?['etat'] == 'session' ||
+                _pausePrevue?['etat'] == 'synchronisation' ||
+                _pausePrevue?['etat'] == 'desactive') ...[
+              const SizedBox(height: 8),
+              Text(
+                _pausePrevue?['etat'] == 'desactive'
+                    ? 'Planning désactivé.'
+                    : _pausePrevue?['etat'] == 'synchronisation'
+                        ? 'Pointages à synchroniser — horaire à vérifier.'
+                        : _pausePrevue?['etat'] == 'indisponible'
+                            ? 'Réseau indisponible — horaire à vérifier.'
+                            : _pausePrevue?['etat'] == 'session'
+                                ? 'Session invalide — horaire à vérifier.'
+                                : 'Horaire de pause à vérifier.',
                 style: TextStyle(
                   fontSize: 12,
                   color: _palette.texteSecondaire,
@@ -787,7 +823,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
               ),
             ],
 
-            // 🕒 Rappel de reprise (75 min) — local et gratuit.
+            // 🕒 Rappel local seulement après vérification de la prévision.
             if (_rappelAffiche) ...[
               Container(
                 margin: const EdgeInsets.only(top: 10),

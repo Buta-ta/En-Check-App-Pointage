@@ -12,9 +12,16 @@ class SyncService {
   // 🔄 SYNCHRONISER LES POINTAGES EN ATTENTE
   // ═══════════════════════════════════════════════════════════
   static Future<int> synchroniserPointages() async {
-    if (!ConnectivityService.isOnline) return 0;
+    if (!ConnectivityService.isOnline) {
+      try {
+        await LocalDatabase.definirEtatSynchronisationPointages('erreur');
+      } catch (_) {}
+      return 0;
+    }
 
+    var sansErreur = true;
     try {
+      await LocalDatabase.definirEtatSynchronisationPointages('en_cours');
       final pointagesPending = await LocalDatabase.getPointagesPending();
       int synchronises = 0;
 
@@ -62,14 +69,18 @@ class SyncService {
                      resultat['reason'] == 'identite_incoherente' ||
                      resultat['reason'] == 'entreprise_incoherente') {
             // panne passagère ou session à renouveler : on garde le pointage
+            sansErreur = false;
             print('⏳ Pointage conservé pour rejeu (${resultat['reason']})');
           } else {
             // refus DÉFINITIF du serveur (employé inconnu, données invalides…)
-            // → inutile de réessayer indéfiniment
+            // → inutile de réessayer indéfiniment, mais ce n'est pas une
+            //    synchronisation attestée pour la lecture d'une session.
+            sansErreur = false;
             print('⛔ Pointage refusé définitivement : ${resultat['reason']}');
             await LocalDatabase.supprimerPointagePending(pointage['id'] as int);
           }
         } catch (e) {
+          sansErreur = false;
           print('⚠️ Erreur sync pointage ${pointage['id']}: $e');
 
           final errorMsg = e.toString().toLowerCase();
@@ -82,8 +93,17 @@ class SyncService {
       // (rejeu FIFO, sans doublon). La base est protégée par (employé, instant
       // de début) unique — renvoyer la même pause ne crée rien.
       await PauseService.synchroniser();
+      final restants = await LocalDatabase.getPointagesPending();
+      final synchronise = sansErreur &&
+          restants.isEmpty &&
+          ConnectivityService.isOnline;
+      await LocalDatabase.definirEtatSynchronisationPointages(
+          synchronise ? 'synchronise' : 'erreur');
       return synchronises;
     } catch (e) {
+      try {
+        await LocalDatabase.definirEtatSynchronisationPointages('erreur');
+      } catch (_) {}
       print('❌ Erreur globale sync: $e');
       return 0;
     }

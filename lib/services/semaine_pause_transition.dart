@@ -15,107 +15,374 @@ class IdentiteSalarie {
 }
 
 typedef ResoudreSalarieJeton = Future<IdentiteSalarie?> Function(String jeton);
+typedef SynchroniserFilePointages = Future<bool> Function();
+typedef CapturerFilePointages = Future<Map<String, dynamic>> Function();
+typedef EtatReseauPointages = bool Function();
 
 enum PauseLectureMode { salarie, borne }
+
+class _InstantaneFilePointages {
+  const _InstantaneFilePointages({
+    required this.enLigne,
+    required this.etat,
+    required this.enAttente,
+    required this.instance,
+    required this.generation,
+  });
+
+  final bool enLigne;
+  final String etat;
+  final int enAttente;
+  final String instance;
+  final int generation;
+
+  static _InstantaneFilePointages? depuis(Map<String, dynamic> brut) {
+    final enLigne = brut['enLigne'];
+    final etat = brut['etat'];
+    final enAttente = brut['enAttente'];
+    final instance = brut['instance'];
+    final generation = brut['generation'];
+    if (enLigne is! bool ||
+        etat is! String ||
+        enAttente is! int ||
+        enAttente < 0 ||
+        instance is! String ||
+        instance.trim().isEmpty ||
+        generation is! int ||
+        generation < 0 ||
+        generation >= 9007199254740990) {
+      return null;
+    }
+    return _InstantaneFilePointages(
+      enLigne: enLigne,
+      etat: etat,
+      enAttente: enAttente,
+      instance: instance,
+      generation: generation,
+    );
+  }
+
+  bool get estPret =>
+      enLigne && etat == 'synchronise' && enAttente == 0;
+
+  bool memeGeneration(_InstantaneFilePointages autre) =>
+      instance == autre.instance && generation == autre.generation;
+}
 
 class SemainePauseTransition {
   const SemainePauseTransition({
     required this.appelRpc,
     required this.actif,
     this.resoudreSalarieJeton,
+    this.synchroniserFilePointages,
+    this.capturerFilePointages,
+    this.etatReseauPointages,
   });
 
-  static const String rpcSalarie = 'encheck_semaine_transition_pause_salarie';
-  static const String rpcBorne = 'encheck_semaine_transition_pause_borne';
+  static const String rpcSessionSalarie = 'encheck_semaine_pause_session_salarie';
+  static const String rpcSessionBorne = 'encheck_semaine_pause_session_borne';
   static const String rpcAncienne = 'encheck_pause_prevue';
 
   /// Faux par défaut et ne doit être activé qu'après validation de la recette.
   final bool actif;
   final PauseRpc appelRpc;
   final ResoudreSalarieJeton? resoudreSalarieJeton;
+  final SynchroniserFilePointages? synchroniserFilePointages;
+  final CapturerFilePointages? capturerFilePointages;
+  final EtatReseauPointages? etatReseauPointages;
 
-  Future<Map<String, dynamic>> lire({
+  /// Lecture préparatoire liée à la session serveur : aucun jour ou instant
+  /// client n'est envoyé. Cette voie reste inerte tant que [actif] est faux.
+  /// Elle exige une file vide et synchronisée, puis compare deux générations.
+  Future<Map<String, dynamic>> lireSession({
     required String? jeton,
     required String employeeId,
     required String? enterpriseId,
-    required String jour,
     required PauseLectureMode mode,
   }) async {
-    if (!_jourValide(jour)) return _indisponible('inconnu');
-
-    if (mode == PauseLectureMode.salarie) {
-      if (jeton == null || jeton.isEmpty || resoudreSalarieJeton == null) {
-        return _indisponible('session');
-      }
-      try {
-        final titulaire = await resoudreSalarieJeton!(jeton);
-        final bonSalarie = titulaire != null &&
-            titulaire.employeeId.trim().toLowerCase() ==
-                employeeId.trim().toLowerCase();
-        final bonneEntreprise = enterpriseId == null ||
-            (titulaire?.enterpriseId?.trim().toLowerCase() ==
-                enterpriseId.trim().toLowerCase());
-        if (!bonSalarie || !bonneEntreprise) {
-          return _indisponible('session');
-        }
-      } catch (_) {
-        // Sans identité vérifiée, ne jamais lire l'employee_id fourni par
-        // l'écran avec l'ancienne RPC (ni consulter les nouveaux horaires).
-        return _indisponible('session');
-      }
+    if (!actif) return _indisponible('desactive');
+    final estEnLigne = etatReseauPointages;
+    final synchroniser = synchroniserFilePointages;
+    final capturer = capturerFilePointages;
+    if (estEnLigne == null || synchroniser == null || capturer == null) {
+      return _indisponible('synchronisation');
     }
+    if (!estEnLigne()) return _indisponible('indisponible');
+    if (jeton == null ||
+        jeton.trim().isEmpty ||
+        employeeId.trim().isEmpty ||
+        enterpriseId == null ||
+        enterpriseId.trim().isEmpty) {
+      return _indisponible('session');
+    }
+    try {
+      if (!await synchroniser() || !estEnLigne()) {
+        return _indisponible('synchronisation');
+      }
+      final avantIdentite = _InstantaneFilePointages.depuis(await capturer());
+      if (avantIdentite == null || !avantIdentite.estPret || !estEnLigne()) {
+        return _indisponible('synchronisation');
+      }
+      if (mode == PauseLectureMode.salarie) {
+        final identiteOk = await _verifierTitulaire(
+          jeton: jeton,
+          employeeId: employeeId,
+          enterpriseId: enterpriseId,
+        );
+        if (!identiteOk) return _indisponible('session');
+      }
+      // L'identité salarié a pu nécessiter un aller-retour réseau : reprendre
+      // une capture juste avant l'appel pause et refuser toute évolution locale.
+      final avantRpc = _InstantaneFilePointages.depuis(await capturer());
+      if (avantRpc == null || !avantRpc.estPret || !estEnLigne() ||
+          !avantIdentite.memeGeneration(avantRpc)) {
+        return _indisponible('synchronisation');
+      }
 
-    // Mode provisoire : aucun appel aux RPC prototypes tant que l'option
-    // reste désactivée. Pour un salarié, la correspondance du jeton reste
-    // obligatoire avant l'ancienne RPC.
-    if (!actif) {
+      Map<String, dynamic>? resultat;
+      Object? erreurLecture;
+      try {
+        final brut = await appelRpc(
+          mode == PauseLectureMode.borne ? rpcSessionBorne : rpcSessionSalarie,
+          {
+            'p_jeton': jeton,
+            if (mode == PauseLectureMode.borne) 'p_employee': employeeId,
+          },
+        );
+        // Si le serveur aiguille explicitement vers l'ancien système, sa
+        // lecture est également incluse dans la garde avant/après.
+        resultat = await _decoderSession(
+          brut: brut,
+          employeeId: employeeId,
+          enterpriseId: enterpriseId,
+        );
+      } catch (e) {
+        erreurLecture = e;
+      }
+
+      // Cette garde protège uniquement la file de cet appareil; elle ne
+      // prouve ni l'absence de course ni la concordance avec une autre borne.
+      final apres = _InstantaneFilePointages.depuis(await capturer());
+      if (!estEnLigne() || apres == null || !apres.estPret ||
+          !avantRpc.memeGeneration(apres)) {
+        return _indisponible('synchronisation');
+      }
+      if (erreurLecture != null) return _indisponible('indisponible');
+      return resultat ?? _indisponible('inconnu');
+    } catch (_) {
+      return _indisponible('indisponible');
+    }
+  }
+
+  Future<bool> _verifierTitulaire({
+    required String jeton,
+    required String employeeId,
+    required String? enterpriseId,
+  }) async {
+    if (resoudreSalarieJeton == null) return false;
+    try {
+      final titulaire = await resoudreSalarieJeton!(jeton);
+      return titulaire != null &&
+          titulaire.employeeId.trim().isNotEmpty &&
+          titulaire.employeeId.trim().toLowerCase() ==
+              employeeId.trim().toLowerCase() &&
+          enterpriseId != null &&
+          enterpriseId.trim().isNotEmpty &&
+          titulaire.enterpriseId?.trim().toLowerCase() ==
+              enterpriseId.trim().toLowerCase();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> _decoderSession({
+    required dynamic brut,
+    required String employeeId,
+    required String? enterpriseId,
+  }) async {
+    if (brut is! Map) return _indisponible('inconnu');
+    final reponse = Map<String, dynamic>.from(brut);
+    if (reponse['etat'] == 'desactive') {
+      // Aucun état personnel n'est exposé; garder distinct le module coupé,
+      // même si le serveur n'inclut pas les identifiants dans cette réponse.
+      return {
+        'ok': true,
+        'systeme': reponse['systeme'] ?? 'inconnu',
+        'etat': 'desactive',
+        'trouvee': false,
+      };
+    }
+    if (reponse['ok'] == false) return _indisponible('session');
+    if (reponse['ok'] != true) return _indisponible('inconnu');
+    if (!_identiteReponseValide(
+      reponse,
+      employeeId: employeeId,
+      enterpriseId: enterpriseId,
+    )) {
+      return _indisponible('session');
+    }
+    if (reponse['systeme'] == 'ancien') {
+      final jour = reponse['jour'];
+      if (jour is! String || !_jourValide(jour)) {
+        return _indisponible('inconnu');
+      }
+      // Aiguillage explicite seulement. Le résultat reste non atomique avec
+      // cette seconde lecture; ne jamais entrer ici après erreur/inconnu.
       return _lireAncien(
         employeeId: employeeId,
         enterpriseId: enterpriseId,
         jour: jour,
       );
     }
-
-    if (jeton == null || jeton.isEmpty) {
-      return _indisponible('session');
-    }
-
-    final nomRpc = mode == PauseLectureMode.borne ? rpcBorne : rpcSalarie;
-    final params = <String, dynamic>{
-      'p_jeton': jeton,
-      'p_jour': jour,
-      if (mode == PauseLectureMode.borne) 'p_employee': employeeId,
-    };
-
-    dynamic brut;
-    try {
-      brut = await appelRpc(nomRpc, params);
-    } catch (_) {
-      // Pas de repli ancien après erreur : la bascule et la session sont
-      // inconnues. Ne jamais journaliser l'exception qui pourrait contenir
-      // des détails de requête ou de réponse.
-      return _indisponible('indisponible');
-    }
-
-    if (brut is! Map || brut['ok'] != true) {
+    if (reponse['systeme'] != 'versionne') {
       return _indisponible('inconnu');
     }
-
-    switch (brut['systeme']) {
-      case 'ancien':
-        return _lireAncien(
-          employeeId: employeeId,
-          enterpriseId: enterpriseId,
-          jour: jour,
-        );
-      case 'versionne':
-        return _lireVersionne(brut);
-      default:
-        // Une réponse mal formée ou issue d'un système inconnu n'autorise
-        // jamais à interroger l'ancien planning.
-        return _indisponible('inconnu');
+    final etat = reponse['etat'];
+    if (etat == 'inconnu') {
+      return {
+        'ok': true,
+        'systeme': 'versionne',
+        'etat': 'inconnu',
+        'trouvee': false,
+        if (reponse['raison'] is String) 'raison': reponse['raison'],
+      };
     }
+    if (!['prevue', 'sans_pause', 'repos'].contains(etat)) {
+      return _indisponible('inconnu');
+    }
+    final jour = reponse['jour'];
+    final entree = reponse['entree'];
+    final revisionHoraire = _revisionValide(reponse['revision_horaire']);
+    final revisionParametres = _revisionValide(reponse['revision_parametres']);
+    if (jour is! String || !_jourValide(jour) ||
+        entree is! String || DateTime.tryParse(entree)?.isUtc != true ||
+        revisionHoraire == null || revisionParametres == null) {
+      return _indisponible('inconnu');
+    }
+    if (etat == 'prevue') {
+      final debut = reponse['debut'];
+      final fin = reponse['fin'];
+      final minutes = reponse['minutes'];
+      if (debut is! String || !_heureValide(debut) ||
+          fin is! String || !_heureValide(fin) ||
+          minutes is! num || !minutes.isFinite || minutes <= 0 ||
+          minutes % 1 != 0) {
+        return _indisponible('inconnu');
+      }
+      return {
+        'ok': true,
+        'systeme': 'versionne',
+        'etat': 'prevue',
+        'trouvee': true,
+        'jour': jour,
+        'entree': DateTime.parse(entree).toUtc().toIso8601String(),
+        'debut': debut,
+        'fin': fin,
+        'minutes': minutes.toInt(),
+        'revision_horaire': revisionHoraire,
+        'revision_parametres': revisionParametres,
+        'revisions_presentes': true,
+        'revisions_verifiees': false,
+        'file_synchronisee': true,
+        'session': 'entree_serveur',
+        'cle_cache': _cleCache(
+          enterpriseId,
+          employeeId,
+          jour,
+          DateTime.parse(entree).toUtc().toIso8601String(),
+          revisionHoraire,
+          revisionParametres,
+        ),
+      };
+    }
+    return {
+      'ok': true,
+      'systeme': 'versionne',
+      'etat': etat,
+      'trouvee': false,
+      'jour': jour,
+      'entree': DateTime.parse(entree).toUtc().toIso8601String(),
+      'revision_horaire': revisionHoraire,
+      'revision_parametres': revisionParametres,
+      'revisions_presentes': true,
+      'revisions_verifiees': false,
+      'file_synchronisee': true,
+      'session': 'entree_serveur',
+      'cle_cache': _cleCache(
+        enterpriseId,
+        employeeId,
+        jour,
+        DateTime.parse(entree).toUtc().toIso8601String(),
+        revisionHoraire,
+        revisionParametres,
+      ),
+    };
   }
+
+  bool _identiteReponseValide(
+    Map<String, dynamic> reponse, {
+    required String employeeId,
+    required String? enterpriseId,
+  }) {
+    final employeeServeur = reponse['employee_id'];
+    final enterpriseServeur = reponse['enterprise_id'];
+    return employeeServeur is String &&
+        enterpriseServeur is String &&
+        employeeServeur.trim().isNotEmpty &&
+        enterpriseServeur.trim().isNotEmpty &&
+        employeeId.trim().isNotEmpty &&
+        enterpriseId != null &&
+        enterpriseId.trim().isNotEmpty &&
+        employeeServeur.trim().toLowerCase() == employeeId.trim().toLowerCase() &&
+        enterpriseServeur.trim().toLowerCase() == enterpriseId.trim().toLowerCase();
+  }
+
+  Map<String, dynamic>? _revisionValide(Object? brut) {
+    if (brut is! Map) return null;
+    final type = brut['type'];
+    final id = brut['id'];
+    if (!['semaine', 'modele', 'exception'].contains(type) ||
+        id is! String ||
+        !RegExp(r'^[1-9]\d*$').hasMatch(id)) {
+      return null;
+    }
+    return {'type': type, 'id': id};
+  }
+
+  bool _heureValide(String valeur) =>
+      RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(valeur);
+
+  bool _jourValide(String jour) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(jour)) return false;
+    final date = DateTime.tryParse('${jour}T00:00:00Z');
+    return date != null && date.toIso8601String().substring(0, 10) == jour;
+  }
+
+  String? _cleCache(
+    String? enterpriseId,
+    String employeeId,
+    String jour,
+    String entree,
+    Map<String, dynamic> horaire,
+    Map<String, dynamic> parametres,
+  ) {
+    if (enterpriseId == null || enterpriseId.isEmpty) return null;
+    return '\u001f$enterpriseId\u001f$employeeId\u001f$jour\u001f$entree\u001f'
+        '${horaire['type']}:${horaire['id']}\u001f'
+        '${parametres['type']}:${parametres['id']}';
+  }
+
+  /// Shim fail-closed pour les anciens appelants qui fournissaient un jour
+  /// civil/client. Une lecture ne peut plus utiliser cette interface : seule
+  /// [lireSession] peut recevoir l'aiguillage serveur explicite `systeme: ancien`.
+  Future<Map<String, dynamic>> lire({
+    required String? jeton,
+    required String employeeId,
+    required String? enterpriseId,
+    required String jour,
+    required PauseLectureMode mode,
+  }) async =>
+      _indisponible('desactive');
 
   Future<Map<String, dynamic>> _lireAncien({
     required String employeeId,
@@ -135,51 +402,34 @@ class SemainePauseTransition {
         return _indisponible('inconnu');
       }
       final reponse = Map<String, dynamic>.from(brut);
+      if (reponse['trouvee'] == true) {
+        final debut = reponse['debut'];
+        final fin = reponse['fin'];
+        final minutes = reponse['minutes'];
+        if (debut is! String || !_heureValide(debut) ||
+            fin is! String || !_heureValide(fin) ||
+            minutes is! num || !minutes.isFinite || minutes <= 0 ||
+            minutes % 1 != 0) {
+          return _indisponible('inconnu');
+        }
+        return {
+          ...reponse,
+          'ok': true,
+          'etat': 'prevue',
+          'systeme': 'ancien',
+          'minutes': minutes.toInt(),
+        };
+      }
+      // La RPC historique peut renvoyer trouvee:false après une erreur
+      // interne; ce résultat ne prouve donc pas l'absence de pause.
       return {
         ...reponse,
         'ok': reponse['ok'] ?? true,
-        // La RPC historique peut renvoyer trouvee:false après une erreur
-        // interne; ce résultat ne prouve donc pas l'absence de pause.
-        'etat': reponse['trouvee'] == true ? 'prevue' : 'inconnu',
+        'etat': 'inconnu',
         'systeme': 'ancien',
       };
     } catch (_) {
       return _indisponible('indisponible');
-    }
-  }
-
-  Map<String, dynamic> _lireVersionne(Map brut) {
-    switch (brut['etat']) {
-      case 'prevue':
-        final debut = brut['debut'];
-        final fin = brut['fin'];
-        final minutes = brut['minutes'];
-        if (debut is! String ||
-            fin is! String ||
-            minutes is! num ||
-            minutes <= 0) {
-          return _indisponible('inconnu');
-        }
-        return {
-          'ok': true,
-          'systeme': 'versionne',
-          'etat': 'prevue',
-          'trouvee': true,
-          'debut': debut,
-          'fin': fin,
-          'minutes': minutes.toInt(),
-        };
-      case 'sans_pause':
-      case 'repos':
-      case 'inconnu':
-        return {
-          'ok': true,
-          'systeme': 'versionne',
-          'etat': brut['etat'],
-          'trouvee': false,
-        };
-      default:
-        return _indisponible('inconnu');
     }
   }
 
@@ -190,6 +440,4 @@ class SemainePauseTransition {
         'trouvee': false,
       };
 
-  bool _jourValide(String jour) =>
-      RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(jour);
 }

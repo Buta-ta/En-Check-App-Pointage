@@ -1,5 +1,8 @@
-import 'package:hive_flutter/hive_flutter.dart';
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:uuid/uuid.dart';
 import 'security_service.dart';
 import 'connectivity_service.dart';
 import 'trusted_punch_service.dart';
@@ -11,6 +14,72 @@ class LocalDatabase {
   // 🔐 VÉRIFICATEURS LOCAUX
   // ═══════════════════════════════════════════════════════════
   static const String _boxAuth = 'encheck_auth_local';
+  static const String _boxPointagesPendingMeta = 'pointages_pending_meta';
+  static final String _pointagesPendingInstance = const Uuid().v4();
+  static Future<void> _generationPointagesEnSerie = Future<void>.value();
+  static bool _generationPointagesValide = true;
+  static bool _etatSynchronisationValide = true;
+
+  /// Incrémente avant chaque mutation de la file. En cas d'échec, l'état de
+  /// synchronisation reste invalide; une lecture de session échouera fermée.
+  static Future<bool> _incrementerGenerationPointages() {
+    final resultat = Completer<bool>();
+    _generationPointagesEnSerie = _generationPointagesEnSerie.then((_) async {
+      try {
+        final meta = await Hive.openBox(_boxPointagesPendingMeta);
+        final valeur = meta.get('generation', defaultValue: 0);
+        if (valeur is! int || valeur < 0 || valeur >= 9007199254740990) {
+          _generationPointagesValide = false;
+          await meta.put('sync_state', 'erreur');
+          resultat.complete(false);
+          return;
+        }
+        // Invalider d'abord toute capture de synchronisation avant d'avancer
+        // la génération; un lecteur ne doit pas observer l'ancien état prêt.
+        await meta.put('sync_state', 'inconnu');
+        await meta.put('generation', valeur + 1);
+        resultat.complete(true);
+      } catch (_) {
+        _generationPointagesValide = false;
+        resultat.complete(false);
+      }
+    });
+    return resultat.future;
+  }
+
+  /// État communiqué par le synchroniseur. `synchronise` n'est écrit qu'après
+  /// une passe réussie et une vérification de la file encore vide.
+  static Future<void> definirEtatSynchronisationPointages(String etat) async {
+    const etats = {'inconnu', 'en_cours', 'synchronise', 'erreur'};
+    try {
+      final meta = await Hive.openBox(_boxPointagesPendingMeta);
+      await meta.put('sync_state', etats.contains(etat) ? etat : 'erreur');
+      _etatSynchronisationValide = true;
+    } catch (_) {
+      _etatSynchronisationValide = false;
+      rethrow;
+    }
+  }
+
+  /// Instantané local utilisé autour d'une lecture de session. L'instance
+  /// change à chaque démarrage du processus; la génération persistante change
+  /// avant chaque ajout/retrait, même si la file redevient vide.
+  static Future<Map<String, dynamic>> instantaneFilePointages({
+    required bool enLigne,
+  }) async {
+    final meta = await Hive.openBox(_boxPointagesPendingMeta);
+    final generation = meta.get('generation', defaultValue: 0);
+    final pending = await getPointagesPending();
+    return {
+      'enLigne': enLigne,
+      'etat': _generationPointagesValide && _etatSynchronisationValide
+          ? meta.get('sync_state', defaultValue: 'inconnu')
+          : 'erreur',
+      'enAttente': pending.length,
+      'instance': _pointagesPendingInstance,
+      'generation': generation,
+    };
+  }
 
   static Future<void> memoriserVerificateur(String employeeId, String secret,
       {bool parQr = false}) async {
@@ -86,6 +155,7 @@ class LocalDatabase {
       'intention': intention,
     };
 
+    await _incrementerGenerationPointages();
     int id = await box.add(data);
     print('💾 Pointage en attente : $checkTime (délai: ${delai ?? "inconnu"}s, réf: $reference)');
     return id;
@@ -123,6 +193,8 @@ class LocalDatabase {
 
   static Future<void> supprimerPointagePending(int id) async {
     var box = Hive.box('pointages_pending');
+    if (!box.containsKey(id)) return;
+    await _incrementerGenerationPointages();
     await box.delete(id);
   }
 

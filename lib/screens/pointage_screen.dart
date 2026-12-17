@@ -1047,8 +1047,14 @@ class _PointageScreenState extends State<PointageScreen> {
         // (employee_id absent des lignes serveur réduites : la prévue reste
         // calculable pour les pauses ouvertes sur CETTE tablette.)
         final dureeMin = maintenant.difference(debut).inMinutes;
-        final prevue = await _prevueMinutesDe(p);
+        final prevision = await _previsionPauseDe(p);
+        final minutesBrutes = prevision['minutes'];
+        final prevue = prevision['trouvee'] == true && minutesBrutes is num
+            ? minutesBrutes.toInt()
+            : null;
         p['prevue_minutes'] = prevue;
+        p['prevue_etat'] = prevision['etat'];
+        p['prevue_verification'] = prevision['verification'];
         final ecart = prevue == null ? null : dureeMin - prevue;
         p['ecart_minutes'] = ecart;
         p['zone'] = PauseService.zonePause(
@@ -1062,11 +1068,15 @@ class _PointageScreenState extends State<PointageScreen> {
             ? 'En pause depuis ${_dureeHM(Duration(minutes: dureeMin < 0 ? 0 : dureeMin))}'
                 ' · dépassement de $ecart min'
             : null;
-        p['rappel'] = PauseService.rappelSensGrille(
-          debutUtc: debut,
+        final seuilRappel = PauseService.seuilRappelPause(
+          etat: prevision['etat'] as String?,
+          trouvee: prevision['trouvee'] == true,
           prevueMinutes: prevue,
           toleranceMinutes: tolerance,
         );
+        p['rappel'] = seuilRappel != null && dureeMin >= seuilRappel;
+        p['rappel_generique'] = prevision['etat'] == 'desactive' &&
+            seuilRappel != null && dureeMin >= seuilRappel;
       }
       if (mounted) {
         setState(() => _pausesOuvertes = liste);
@@ -1345,6 +1355,9 @@ class _PointageScreenState extends State<PointageScreen> {
                             //    grille donne la durée ; sinon les textes
                             //    existants. Jamais de reprise prévue inventée.
                             String? reprisePrevue;
+                            final previsionAverifier = !estOuverte &&
+                                ['desactive', 'inconnu', 'indisponible', 'session', 'synchronisation']
+                                    .contains(ouverte?['prevue_etat']);
                             if (!estOuverte && ouverte != null) {
                               final d =
                                   HeurePointage.instantDe(ouverte!['debut']);
@@ -1367,7 +1380,11 @@ class _PointageScreenState extends State<PointageScreen> {
                                         ? '⏸ Pause enregistrée hors-ligne : elle sera synchronisée.'
                                         : (reprisePrevue != null
                                             ? 'Pause commencée — reprise prévue à $reprisePrevue'
-                                            : '⏸ Pause enregistrée. Bonne pause !'))),
+                                            : (previsionAverifier
+                                                ? (ouverte?['prevue_etat'] == 'desactive'
+                                                    ? '⏸ Pause enregistrée. Planning désactivé.'
+                                                    : '⏸ Pause enregistrée. Horaire à vérifier.')
+                                                : '⏸ Pause enregistrée. Bonne pause !')))),
                                 backgroundColor: estOuverte
                                     ? EnCheckColors.succes
                                     : EnCheckColors.terreChaude,
@@ -4865,9 +4882,15 @@ class _PointageScreenState extends State<PointageScreen> {
                   color: EnCheckColors.erreur.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text('🕒 Toujours en pause ?',
-                    style: TextStyle(
-                        fontSize: 10, color: EnCheckColors.erreur)),
+                child: Text(
+                  pause['rappel_generique'] == true
+                      ? '🕒 Rappel indicatif après 75 min — planning désactivé'
+                      : '🕒 Toujours en pause ?',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: EnCheckColors.erreur,
+                  ),
+                ),
               ),
             ],
             if (pause['texte_depassement'] != null) ...[
@@ -4878,6 +4901,48 @@ class _PointageScreenState extends State<PointageScreen> {
                     fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: EnCheckColors.erreur),
+              ),
+            ] else if (pause['prevue_minutes'] == null &&
+                ['sans_pause', 'repos'].contains(pause['prevue_etat'])) ...[
+              const SizedBox(height: 4),
+              Text(
+                pause['prevue_etat'] == 'repos'
+                    ? 'Jour de repos.'
+                    : 'Aucune pause prévue.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontStyle: FontStyle.italic,
+                  color: EnCheckColors.texteSecondaire,
+                ),
+              ),
+            ] else if (pause['prevue_minutes'] == null &&
+                pause['prevue_etat'] == 'desactive') ...[
+              const SizedBox(height: 4),
+              const Text(
+                'Planning désactivé.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontStyle: FontStyle.italic,
+                  color: EnCheckColors.texteSecondaire,
+                ),
+              ),
+            ] else if (pause['prevue_minutes'] == null &&
+                ['inconnu', 'indisponible', 'session', 'synchronisation']
+                    .contains(pause['prevue_etat'])) ...[
+              const SizedBox(height: 4),
+              Text(
+                pause['prevue_etat'] == 'synchronisation'
+                    ? 'Pointages à synchroniser — horaire à vérifier.'
+                    : pause['prevue_etat'] == 'indisponible'
+                        ? 'Réseau indisponible — horaire à vérifier.'
+                        : pause['prevue_etat'] == 'session'
+                            ? 'Session invalide — horaire à vérifier.'
+                            : 'Horaire à vérifier.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontStyle: FontStyle.italic,
+                  color: EnCheckColors.texteSecondaire,
+                ),
               ),
             ],
           ],
@@ -6443,6 +6508,14 @@ class _PointageScreenState extends State<PointageScreen> {
           'enterprise_id': etat['enterprise_id']?.toString(),
           'debut': etat['debut'] as String,
           'prevue_minutes': etat['prevue_minutes'],
+          'prevue_etat': etat['prevue_etat'],
+          'prevue_systeme': etat['prevue_systeme'],
+          'prevue_jour': etat['prevue_jour'],
+          'prevue_entree': etat['prevue_entree'],
+          'prevue_revision_horaire': etat['prevue_revision_horaire'],
+          'prevue_revision_parametres': etat['prevue_revision_parametres'],
+          'prevue_cle_cache': etat['prevue_cle_cache'],
+          'prevue_cache_verifiee': etat['prevue_cache_verifiee'],
         };
       }
       for (final p in _pausesOuvertes) {
@@ -6559,30 +6632,89 @@ class _PointageScreenState extends State<PointageScreen> {
     return null;
   }
 
-  /// La durée prévue de la pause (grille), en minutes : mémorisée à
-  /// l'ouverture, relue en ligne si la pause vient d'ailleurs. `null` = non
-  /// connue — le texte s'affiche sans la parenthèse.
-  Future<int?> _prevueMinutesDe(Map<String, dynamic> pause) async {
-    final direct = (pause['prevue_minutes'] as num?)?.toInt();
-    if (direct != null) return direct;
-    if (!ConnectivityService.isOnline) return null;
-    // ⭐ Choix B (24/11) : la fonction réduite du bandeau n'expose plus
-    //    d'identité — la prévue n'est calculable que pour les pauses
-    //    connues LOCALEMENT (ouvertes sur cette tablette). Ailleurs, la
-    //    ligne de dépassement est omise et le rappel retombe sur 75 min.
-    final employeId = pause['employee_id'] as String?;
-    if (employeId == null || employeId.isEmpty) return null;
+  /// Lit l'état complet de la prévision. Hors ligne, même un aperçu porteur
+  /// des révisions et de l'entrée serveur est considéré périmé : il ne fournit
+  /// jamais une durée sans lecture courante et contrôles de file.
+  Future<Map<String, dynamic>> _previsionPauseDe(
+      Map<String, dynamic> pause) async {
+    final directBrut = pause['prevue_minutes'];
+    final direct = directBrut is num ? directBrut.toInt() : null;
+    final cle = pause['prevue_cle_cache'];
+    final revisionHoraire = pause['prevue_revision_horaire'];
+    final revisionParametres = pause['prevue_revision_parametres'];
+    final jour = pause['prevue_jour'];
+    final entree = pause['prevue_entree'];
+    final employeId = pause['employee_id'];
+    final entrepriseId = pause['enterprise_id'];
+    final segments = cle is String ? cle.split('\u001f') : const <String>[];
+    final cacheCoherent = pause['prevue_cache_verifiee'] == true &&
+        pause['prevue_systeme'] == 'versionne' &&
+        direct != null &&
+        employeId is String &&
+        entrepriseId is String &&
+        jour is String &&
+        entree is String &&
+        revisionHoraire is Map &&
+        revisionParametres is Map &&
+        segments.length == 7 &&
+        segments[1] == entrepriseId &&
+        segments[2] == employeId &&
+        segments[3] == jour &&
+        segments[4] == entree &&
+        segments[5] == '${revisionHoraire['type']}:${revisionHoraire['id']}' &&
+        segments[6] == '${revisionParametres['type']}:${revisionParametres['id']}';
+    if (!ConnectivityService.isOnline) {
+      return {
+        'ok': false,
+        'systeme': 'inconnu',
+        'etat': 'indisponible',
+        'trouvee': false,
+        'verification': cacheCoherent
+            ? 'cache_versionne_perime_possible'
+            : (direct == null ? 'absente' : 'cache_perime'),
+        if (cacheCoherent) 'cache_minutes': direct,
+        if (cacheCoherent) 'cache_jour': jour,
+        if (cacheCoherent) 'cache_revision_horaire': revisionHoraire,
+        if (cacheCoherent) 'cache_revision_parametres': revisionParametres,
+      };
+    }
+    // Les lignes du bandeau provenant d'un autre appareil n'exposent pas
+    // toujours l'identité salarié : dans ce cas, aucune recherche élargie.
+    if (employeId is! String || employeId.isEmpty ||
+        entrepriseId is! String || entrepriseId.isEmpty) {
+      return {
+        'ok': false,
+        'systeme': 'inconnu',
+        'etat': 'inconnu',
+        'trouvee': false,
+        'verification': 'perimetre_absent',
+      };
+    }
     try {
       final res = await PauseService.pausePrevue(
         employeeId: employeId,
-        enterpriseId: pause['enterprise_id'] as String?,
+        enterpriseId: entrepriseId,
         mode: _kioskMode
             ? PauseLectureMode.borne
             : PauseLectureMode.salarie,
       );
-      if (res['trouvee'] == true) return (res['minutes'] as num?)?.toInt();
-    } catch (_) {}
-    return null;
+      return {
+        ...res,
+        'verification': res['revisions_verifiees'] == true
+            ? 'revisions_et_file_verifiees'
+            : (res['systeme'] == 'ancien'
+                ? 'ancienne_lecture_non_versionnee'
+                : 'non_verifiee'),
+      };
+    } catch (_) {
+      return {
+        'ok': false,
+        'systeme': 'inconnu',
+        'etat': 'indisponible',
+        'trouvee': false,
+        'verification': 'erreur',
+      };
+    }
   }
 
   /// SORTIE pendant pause — texte FIGÉ (contrat) :
@@ -6600,15 +6732,33 @@ class _PointageScreenState extends State<PointageScreen> {
     final depuis = debut == null
         ? '0:00'
         : _dureeHM(maintenant.difference(debut));
-    final prevue = await _prevueMinutesDe(pause);
+    final prevision = await _previsionPauseDe(pause);
+    final minutesBrutes = prevision['minutes'];
+    final prevue = prevision['trouvee'] == true && minutesBrutes is num
+        ? minutesBrutes.toInt()
+        : null;
     final cloture =
         PauseService.heureCourteDe(maintenant.toIso8601String());
     final travaille =
         await _travailleDuJour(pause['employee_id'] as String, maintenant);
 
-    final dureePrevue = prevue == null
-        ? ''
-        : ' (prévue ${_dureeHM(Duration(minutes: prevue))})';
+    final dureePrevue = prevue != null
+        ? ' (prévue ${_dureeHM(Duration(minutes: prevue))})'
+        : prevision['etat'] == 'desactive'
+            ? ' (planning désactivé)'
+            : prevision['etat'] == 'sans_pause'
+                ? ' (aucune pause prévue)'
+                : prevision['etat'] == 'repos'
+                    ? ' (jour de repos)'
+                    : prevision['etat'] == 'synchronisation'
+                        ? ' (pointages à synchroniser — horaire à vérifier)'
+                        : prevision['etat'] == 'indisponible'
+                            ? ' (réseau indisponible — horaire à vérifier)'
+                            : prevision['etat'] == 'session'
+                                ? ' (session invalide — horaire à vérifier)'
+                                : prevision['etat'] == 'inconnu'
+                                    ? ' (horaire à vérifier)'
+                                    : '';
     final bilan = travaille == null ? '' : ' — Travaillé $travaille';
     final texte = 'Vous êtes en pause depuis $depuis$dureePrevue. '
         'Terminer votre journée ? '
