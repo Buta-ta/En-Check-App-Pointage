@@ -7,6 +7,7 @@ void main() {
   const enterprise = 'enterprise-session';
   const token = 'jeton-session-test';
   const entreeServeur = '2026-12-15T22:00:00Z';
+  const entreeCanonique = '2026-12-15T22:00:00.000Z';
   const jourServeur = '2026-12-15';
 
   Map<String, dynamic> instantane({
@@ -130,11 +131,11 @@ void main() {
         enterpriseId: enterprise,
         mode: PauseLectureMode.salarie,
       );
-      expect(appels, [
-        (SemainePauseTransition.rpcSessionSalarie, {'p_jeton': token}),
-      ]);
+      expect(appels, hasLength(1));
+      expect(appels.single.$1, SemainePauseTransition.rpcSessionSalarie);
+      expect(appels.single.$2, {'p_jeton': token});
       expect(resultat, containsPair('jour', jourServeur));
-      expect(resultat, containsPair('entree', entreeServeur));
+      expect(resultat, containsPair('entree', entreeCanonique));
       expect(resultat['revision_horaire'],
           {'type': 'exception', 'id': '9007199254740993'});
       expect(resultat['revision_parametres'],
@@ -146,7 +147,7 @@ void main() {
       expect(resultat['cle_cache'], contains(enterprise));
       expect(resultat['cle_cache'], contains(employee));
       expect(resultat['cle_cache'], contains(jourServeur));
-      expect(resultat['cle_cache'], contains(entreeServeur));
+      expect(resultat['cle_cache'], contains(entreeCanonique));
       expect(resultat['cle_cache'], contains('9007199254740993'));
       expect(resultat['cle_cache'], contains('42'));
     });
@@ -355,14 +356,12 @@ void main() {
         enterpriseId: enterprise,
         mode: PauseLectureMode.salarie,
       );
-      expect(appels.last, (
-        SemainePauseTransition.rpcAncienne,
-        {
-          'p_employee': employee,
-          'p_enterprise': enterprise,
-          'p_jour': jourServeur,
-        },
-      ));
+      expect(appels.last.$1, SemainePauseTransition.rpcAncienne);
+      expect(appels.last.$2, {
+        'p_employee': employee,
+        'p_enterprise': enterprise,
+        'p_jour': jourServeur,
+      });
       expect(resultat['etat'], 'inconnu');
       expect(resultat['systeme'], 'ancien');
     });
