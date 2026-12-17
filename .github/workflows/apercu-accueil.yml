@@ -46,8 +46,6 @@ jobs:
             lib/services/local_database.dart \
             lib/services/sync_service.dart \
             lib/services/pause_service.dart \
-            lib/screens/pointage_screen.dart \
-            lib/screens/historique_screen.dart \
             test/semaine_pause_transition_test.dart \
             test/semaine_pause_session_test.dart \
             test/pointages_file_snapshot_test.dart \
