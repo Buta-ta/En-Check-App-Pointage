@@ -43,13 +43,9 @@ jobs:
             lib/services/historique_periode.dart \
             lib/services/motif_service.dart \
             lib/services/semaine_pause_transition.dart \
-            lib/services/local_database.dart \
-            lib/services/sync_service.dart \
-            lib/services/pause_service.dart \
             test/semaine_pause_transition_test.dart \
             test/semaine_pause_session_test.dart \
             test/pointages_file_snapshot_test.dart \
-            test/pauses_zones_test.dart \
             lib/widgets/cadre_motif.dart \
             lib/widgets/checklist_demarrage.dart \
             lib/widgets/ma_journee_dialog.dart \
