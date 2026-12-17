@@ -9,7 +9,6 @@ import 'trusted_punch_service.dart';
 import 'supabase_service.dart';
 
 class LocalDatabase {
-
   // ═══════════════════════════════════════════════════════════
   // 🔐 VÉRIFICATEURS LOCAUX
   // ═══════════════════════════════════════════════════════════
@@ -72,17 +71,21 @@ class LocalDatabase {
     final pending = await getPointagesPending();
     return {
       'enLigne': enLigne,
-      'etat': _generationPointagesValide && _etatSynchronisationValide
-          ? meta.get('sync_state', defaultValue: 'inconnu')
-          : 'erreur',
+      'etat':
+          _generationPointagesValide && _etatSynchronisationValide
+              ? meta.get('sync_state', defaultValue: 'inconnu')
+              : 'erreur',
       'enAttente': pending.length,
       'instance': _pointagesPendingInstance,
       'generation': generation,
     };
   }
 
-  static Future<void> memoriserVerificateur(String employeeId, String secret,
-      {bool parQr = false}) async {
+  static Future<void> memoriserVerificateur(
+    String employeeId,
+    String secret, {
+    bool parQr = false,
+  }) async {
     try {
       final box = await Hive.openBox(_boxAuth);
       final v = SecurityService.creerVerificateur(secret);
@@ -99,15 +102,21 @@ class LocalDatabase {
     }
   }
 
-  static Future<bool> verifierLocal(String employeeId, String secret,
-      {bool parQr = false}) async {
+  static Future<bool> verifierLocal(
+    String employeeId,
+    String secret, {
+    bool parQr = false,
+  }) async {
     try {
       final box = await Hive.openBox(_boxAuth);
       final brut = box.get((parQr ? 'qr:' : 'pin:') + employeeId);
       if (brut == null) return false;
       final v = Map<String, dynamic>.from(brut);
       return SecurityService.verifierVerificateur(
-          secret, v['sel'] as String?, v['empreinte'] as String?);
+        secret,
+        v['sel'] as String?,
+        v['empreinte'] as String?,
+      );
     } catch (e) {
       return false;
     }
@@ -136,9 +145,10 @@ class LocalDatabase {
     final String reference =
         clientRef ?? TrustedPunchService.nouvelleReference();
     final DateTime? ancre = TrustedPunchService.ancreUtc;
-    final DateTime? instantUtc = (ancre != null && delai != null)
-        ? ancre.add(Duration(seconds: delai)).toUtc()
-        : null;
+    final DateTime? instantUtc =
+        (ancre != null && delai != null)
+            ? ancre.add(Duration(seconds: delai)).toUtc()
+            : null;
 
     final data = {
       'employee_id': employeeId,
@@ -157,7 +167,9 @@ class LocalDatabase {
 
     await _incrementerGenerationPointages();
     int id = await box.add(data);
-    print('💾 Pointage en attente : $checkTime (délai: ${delai ?? "inconnu"}s, réf: $reference)');
+    print(
+      '💾 Pointage en attente : $checkTime (délai: ${delai ?? "inconnu"}s, réf: $reference)',
+    );
     return id;
   }
 
@@ -173,11 +185,16 @@ class LocalDatabase {
       value['id'] = key;
       results.add(value);
     }
-    results.sort((a, b) => (a['check_time'] as String).compareTo(b['check_time'] as String));
+    results.sort(
+      (a, b) =>
+          (a['check_time'] as String).compareTo(b['check_time'] as String),
+    );
     return results;
   }
 
-  static Future<List<Map<String, dynamic>>> getPointagesPendingParEmploye(String employeeId) async {
+  static Future<List<Map<String, dynamic>>> getPointagesPendingParEmploye(
+    String employeeId,
+  ) async {
     var box = Hive.box('pointages_pending');
     List<Map<String, dynamic>> results = [];
     for (var i = 0; i < box.length; i++) {
@@ -187,7 +204,10 @@ class LocalDatabase {
         results.add(val);
       }
     }
-    results.sort((a, b) => (b['check_time'] as String).compareTo(a['check_time'] as String));
+    results.sort(
+      (a, b) =>
+          (b['check_time'] as String).compareTo(a['check_time'] as String),
+    );
     return results;
   }
 
@@ -198,7 +218,9 @@ class LocalDatabase {
     await box.delete(id);
   }
 
-  static Future<Map<String, dynamic>?> dernierPointageLocal(String employeeId) async {
+  static Future<Map<String, dynamic>?> dernierPointageLocal(
+    String employeeId,
+  ) async {
     var list = await getPointagesPendingParEmploye(employeeId);
     return list.isNotEmpty ? list.first : null;
   }
@@ -206,19 +228,28 @@ class LocalDatabase {
   // ═════════════════════════════════════════════════════════
   // 🔍 OBTENIR LE VRAI DERNIER POINTAGE (FUSION)
   // ══
-  static Future<Map<String, dynamic>?> dernierPointageCombine(String employeeId) async {
+  static Future<Map<String, dynamic>?> dernierPointageCombine(
+    String employeeId,
+  ) async {
     Map<String, dynamic>? localPointage;
     Map<String, dynamic>? supabasePointage;
-    try { localPointage = await dernierPointageLocal(employeeId); } catch (e) {}
+    try {
+      localPointage = await dernierPointageLocal(employeeId);
+    } catch (e) {}
     if (ConnectivityService.isOnline) {
-      try { supabasePointage = await SupabaseService.dernierPointage(employeeId); } catch (e) {}
+      try {
+        supabasePointage = await SupabaseService.dernierPointage(employeeId);
+      } catch (e) {}
     }
     if (localPointage == null && supabasePointage == null) return null;
     if (localPointage != null && supabasePointage == null) return localPointage;
-    if (localPointage == null && supabasePointage != null) return supabasePointage;
+    if (localPointage == null && supabasePointage != null)
+      return supabasePointage;
     try {
       final dateLocal = DateTime.parse(localPointage!['check_time'] as String);
-      final dateSupabase = DateTime.parse(supabasePointage!['check_time'] as String);
+      final dateSupabase = DateTime.parse(
+        supabasePointage!['check_time'] as String,
+      );
       return dateLocal.isAfter(dateSupabase) ? localPointage : supabasePointage;
     } catch (e) {
       return localPointage;
@@ -228,7 +259,9 @@ class LocalDatabase {
   // ══════════════════════════════════════════════════════
   // 🏢 CACHER LES ENTREPRISES
   // ══
-  static Future<void> cacherEntreprises(List<Map<String, dynamic>> entreprises) async {
+  static Future<void> cacherEntreprises(
+    List<Map<String, dynamic>> entreprises,
+  ) async {
     var box = Hive.box('enterprises_cache');
     await box.clear();
     for (var entreprise in entreprises) {
@@ -244,7 +277,9 @@ class LocalDatabase {
   // ═══════════════════════════════════════════════
   // 👥 CACHER LES EMPLOYÉS
   // ══
-  static Future<void> cacherEmployees(List<Map<String, dynamic>> employees) async {
+  static Future<void> cacherEmployees(
+    List<Map<String, dynamic>> employees,
+  ) async {
     var box = Hive.box('employees_cache');
     for (var employee in employees) {
       await box.put(employee['id'], employee);
@@ -266,9 +301,8 @@ class LocalDatabase {
       if (id is! String || id.isEmpty) return;
       var box = Hive.box('employees_cache');
       final brut = box.get(id);
-      final fiche = brut != null
-          ? Map<String, dynamic>.from(brut)
-          : <String, dynamic>{};
+      final fiche =
+          brut != null ? Map<String, dynamic>.from(brut) : <String, dynamic>{};
       fiche.putIfAbsent('id', () => id);
       for (final cle in [
         'enterprise_id',
@@ -330,12 +364,16 @@ class LocalDatabase {
   // 🔐 VÉRIFIER UN EMPLOYÉ EN CACHE (AVEC PIN)
   // ══
   static Future<Map<String, dynamic>?> verifierEmployeeCache(
-      String enterpriseId, String matricule, String pin) async {
+    String enterpriseId,
+    String matricule,
+    String pin,
+  ) async {
     var box = Hive.box('employees_cache');
     try {
       var found = box.values.firstWhere((e) {
         var emp = Map<String, dynamic>.from(e);
-        return emp['enterprise_id'] == enterpriseId && emp['matricule'] == matricule;
+        return emp['enterprise_id'] == enterpriseId &&
+            emp['matricule'] == matricule;
       });
       final emp = Map<String, dynamic>.from(found);
       if (!await verifierLocal(emp['id'] as String, pin)) {
@@ -351,7 +389,9 @@ class LocalDatabase {
   // 🔐 VÉRIFIER UN EMPLOYÉ PAR QR CODE EN CACHE
   // ══
   static Future<Map<String, dynamic>?> verifierEmployeeParQR(
-      String enterpriseId, String qrCode) async {
+    String enterpriseId,
+    String qrCode,
+  ) async {
     try {
       final box = await Hive.openBox(_boxAuth);
       final employeeId = box.get('idx:' + SecurityService.indexer(qrCode));
@@ -371,14 +411,18 @@ class LocalDatabase {
   // ═══════════════════════════════════════
   // 💾 CACHER LES HORAIRES
   // ══
-  static Future<void> cacherHoraires(List<Map<String, dynamic>> schedules) async {
+  static Future<void> cacherHoraires(
+    List<Map<String, dynamic>> schedules,
+  ) async {
     var box = Hive.box('employee_schedules_cache');
     for (var schedule in schedules) {
       await box.put(schedule['employee_id'], schedule);
     }
   }
 
-  static Future<Map<String, dynamic>?> getHorairesCache(String employeeId) async {
+  static Future<Map<String, dynamic>?> getHorairesCache(
+    String employeeId,
+  ) async {
     var box = Hive.box('employee_schedules_cache');
     var data = box.get(employeeId);
     return data != null ? Map<String, dynamic>.from(data) : null;
@@ -396,12 +440,15 @@ class LocalDatabase {
   // 👤 CHERCHER EMPLOYÉ PAR MATRICULE
   // ══
   static Future<Map<String, dynamic>?> getEmployeeParMatricule(
-      String enterpriseId, String matricule) async {
+    String enterpriseId,
+    String matricule,
+  ) async {
     var box = Hive.box('employees_cache');
     try {
       var found = box.values.firstWhere((e) {
         var emp = Map<String, dynamic>.from(e);
-        return emp['enterprise_id'] == enterpriseId && emp['matricule'] == matricule;
+        return emp['enterprise_id'] == enterpriseId &&
+            emp['matricule'] == matricule;
       });
       return Map<String, dynamic>.from(found);
     } catch (e) {
@@ -409,7 +456,9 @@ class LocalDatabase {
     }
   }
 
-  static Future<Map<String, dynamic>?> getEmployeeParId(String employeeId) async {
+  static Future<Map<String, dynamic>?> getEmployeeParId(
+    String employeeId,
+  ) async {
     var box = Hive.box('employees_cache');
     var data = box.get(employeeId);
     return data != null ? Map<String, dynamic>.from(data) : null;
@@ -445,7 +494,9 @@ class LocalDatabase {
     await box.delete(employeeId);
   }
 
-  static Future<List<Map<String, dynamic>>> getTousEmbeddings(String enterpriseId) async {
+  static Future<List<Map<String, dynamic>>> getTousEmbeddings(
+    String enterpriseId,
+  ) async {
     var box = Hive.box('face_embeddings');
     return box.values
         .map((e) => Map<String, dynamic>.from(e))
@@ -456,7 +507,9 @@ class LocalDatabase {
   // ═══════════════════════════════
   // ⚙️ CACHE CONFIG RECONNAISSANCE FACIALE
   // ═
-  static Future<void> sauvegarderConfigFaciale(Map<String, dynamic> config) async {
+  static Future<void> sauvegarderConfigFaciale(
+    Map<String, dynamic> config,
+  ) async {
     var box = Hive.box('face_config');
     await box.put('config', config);
   }
@@ -495,7 +548,9 @@ class LocalDatabase {
     });
   }
 
-  static Future<Map<String, dynamic>?> getStatutEnrolement(String employeeId) async {
+  static Future<Map<String, dynamic>?> getStatutEnrolement(
+    String employeeId,
+  ) async {
     var box = Hive.box('face_enrollment_status');
     var data = box.get(employeeId);
     return data != null ? Map<String, dynamic>.from(data) : null;

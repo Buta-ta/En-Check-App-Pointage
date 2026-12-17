@@ -32,7 +32,6 @@ jobs:
         run: flutter pub get
 
       - name: Vérifier le formatage Dart des fichiers concernés
-        id: dart_format
         run: |
           dart format --output=none --set-exit-if-changed \
             lib/screens/historique_screen.dart \
@@ -46,81 +45,6 @@ jobs:
             test/pointages_file_snapshot_test.dart \
             test/semaine_pause_session_test.dart \
             test/semaine_pause_transition_test.dart
-
-      - name: Préparer le correctif Dart pour diagnostic
-        if: failure() && steps.dart_format.outcome == 'failure'
-        run: |
-          dart format \
-            lib/screens/historique_screen.dart \
-            lib/screens/pointage_screen.dart \
-            lib/services/local_database.dart \
-            lib/services/pause_service.dart \
-            lib/services/semaine_pause_transition.dart \
-            lib/services/supabase_service.dart \
-            lib/services/sync_service.dart \
-            test/pauses_zones_test.dart \
-            test/pointages_file_snapshot_test.dart \
-            test/semaine_pause_session_test.dart \
-            test/semaine_pause_transition_test.dart
-          git diff --binary -- \
-            lib/screens/historique_screen.dart \
-            lib/screens/pointage_screen.dart \
-            lib/services/local_database.dart \
-            lib/services/pause_service.dart \
-            lib/services/semaine_pause_transition.dart \
-            lib/services/supabase_service.dart \
-            lib/services/sync_service.dart \
-            test/pauses_zones_test.dart \
-            test/pointages_file_snapshot_test.dart \
-            test/semaine_pause_session_test.dart \
-            test/semaine_pause_transition_test.dart > /tmp/dart-format.patch
-      - name: Publier le correctif de formatage (segment 1)
-        if: failure() && steps.dart_format.outcome == 'failure'
-        run: |
-          python3 - <<'PY'
-          import base64
-          import lzma
-          from pathlib import Path
-          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
-          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
-          for index, chunk in enumerate(chunks[:10], 1):
-              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
-          PY
-
-      - name: Publier le correctif de formatage (segment 2)
-        if: failure() && steps.dart_format.outcome == 'failure'
-        run: |
-          python3 - <<'PY'
-          import base64
-          import lzma
-          from pathlib import Path
-          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
-          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
-          for index, chunk in enumerate(chunks[10:20], 11):
-              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
-          PY
-
-      - name: Publier le correctif de formatage (segment 3)
-        if: failure() && steps.dart_format.outcome == 'failure'
-        run: |
-          python3 - <<'PY'
-          import base64
-          import lzma
-          from pathlib import Path
-          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
-          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
-          for index, chunk in enumerate(chunks[20:30], 21):
-              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
-          PY
-
-      - name: Joindre le correctif Dart de diagnostic
-        if: always() && steps.dart_format.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: dart-format-patch
-          path: /tmp/dart-format.patch
-          if-no-files-found: error
-          retention-days: 3
 
       - name: Analyser les sources Flutter
         run: |

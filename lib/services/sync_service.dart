@@ -31,18 +31,19 @@ class SyncService {
           //    monotone, jamais l'heure brute du téléphone. Le serveur datera
           //    le pointage lui-même, et refusera toute antidatation.
           final resultat = await TrustedPunchService.pointer(
-            employeeId:    pointage['employee_id'],
-            enterpriseId:  pointage['enterprise_id'],
-            checkType:     pointage['check_type'],
-            method:        pointage['method'] ?? 'pin',
-            clientRef:     pointage['client_ref'],
+            employeeId: pointage['employee_id'],
+            enterpriseId: pointage['enterprise_id'],
+            checkType: pointage['check_type'],
+            method: pointage['method'] ?? 'pin',
+            clientRef: pointage['client_ref'],
             delaiSecondes: pointage['delai_secondes'] as int?,
             // ⭐ la base de temps mémorisée avec le pointage. Sans elle, seul
             //    le PREMIER pointage d'une file hors-ligne serait daté
             //    correctement ; les suivants tomberaient à l'heure de la
             //    synchronisation, au lieu de leur heure réelle.
-            ancreUtc:      DateTime.tryParse(
-                             (pointage['ancre_utc'] as String?) ?? ''),
+            ancreUtc: DateTime.tryParse(
+              (pointage['ancre_utc'] as String?) ?? '',
+            ),
             // si le délai n'a pas pu être mesuré au moment du pointage, on le
             // dit au serveur (il datera à MAINTENANT et le signalera) au lieu
             // de lui faire croire à une mesure qui n'existe pas.
@@ -50,24 +51,24 @@ class SyncService {
             // ⭐ LIVRAISON 12 — le jeton du pointage, pas celui du moment.
             //    Absent pour un pointage mis en file avant la 12 : le
             //    service prend alors le jeton courant.
-            jetonImpose:   pointage['jeton'] as String?,
+            jetonImpose: pointage['jeton'] as String?,
           );
 
           if (resultat['ok'] == true) {
             await LocalDatabase.supprimerPointagePending(pointage['id'] as int);
             synchronises++;
           } else if (resultat['reason'] == 'reseau' ||
-                     resultat['reason'] == 'serveur_non_equipe' ||
-                     // ⭐ LIVRAISON 12 — un refus lié au JETON n'est JAMAIS
-                     //    définitif : c'est le signe que la session a expiré
-                     //    ou que l'employé doit se reconnecter. On GARDE le
-                     //    pointage. Le supprimer ici, ce serait effacer le
-                     //    travail de quelqu'un parce que sa session a expiré.
-                     resultat['reason'] == 'jeton_invalide' ||
-                     resultat['reason'] == 'jeton_requis' ||
-                     resultat['reason'] == 'jeton_d_un_autre_appareil' ||
-                     resultat['reason'] == 'identite_incoherente' ||
-                     resultat['reason'] == 'entreprise_incoherente') {
+              resultat['reason'] == 'serveur_non_equipe' ||
+              // ⭐ LIVRAISON 12 — un refus lié au JETON n'est JAMAIS
+              //    définitif : c'est le signe que la session a expiré
+              //    ou que l'employé doit se reconnecter. On GARDE le
+              //    pointage. Le supprimer ici, ce serait effacer le
+              //    travail de quelqu'un parce que sa session a expiré.
+              resultat['reason'] == 'jeton_invalide' ||
+              resultat['reason'] == 'jeton_requis' ||
+              resultat['reason'] == 'jeton_d_un_autre_appareil' ||
+              resultat['reason'] == 'identite_incoherente' ||
+              resultat['reason'] == 'entreprise_incoherente') {
             // panne passagère ou session à renouveler : on garde le pointage
             sansErreur = false;
             print('⏳ Pointage conservé pour rejeu (${resultat['reason']})');
@@ -84,7 +85,9 @@ class SyncService {
           print('⚠️ Erreur sync pointage ${pointage['id']}: $e');
 
           final errorMsg = e.toString().toLowerCase();
-          if (errorMsg.contains('23505') || errorMsg.contains('duplicate') || errorMsg.contains('already exists')) {
+          if (errorMsg.contains('23505') ||
+              errorMsg.contains('duplicate') ||
+              errorMsg.contains('already exists')) {
             await LocalDatabase.supprimerPointagePending(pointage['id'] as int);
           }
         }
@@ -94,11 +97,11 @@ class SyncService {
       // de début) unique — renvoyer la même pause ne crée rien.
       await PauseService.synchroniser();
       final restants = await LocalDatabase.getPointagesPending();
-      final synchronise = sansErreur &&
-          restants.isEmpty &&
-          ConnectivityService.isOnline;
+      final synchronise =
+          sansErreur && restants.isEmpty && ConnectivityService.isOnline;
       await LocalDatabase.definirEtatSynchronisationPointages(
-          synchronise ? 'synchronise' : 'erreur');
+        synchronise ? 'synchronise' : 'erreur',
+      );
       return synchronises;
     } catch (e) {
       try {
@@ -127,13 +130,16 @@ class SyncService {
       // cache_expire_le gérée par BorneService. Sans appareil autorisé, le
       // cache des employés ne contient QUE les profils de ceux qui se sont
       // identifiés sur cette tablette. Aucun repli sur les anciens accès.
-      if (await BorneService.aUnBailValide() || await BorneService.aUnSecret()) {
+      if (await BorneService.aUnBailValide() ||
+          await BorneService.aUnSecret()) {
         final snapshot = await BorneService.synchroniserPersonnel();
         if (snapshot['ok'] == true) {
           final employes = (snapshot['employes'] as List?)?.length ?? 0;
           print('✅ Personnel de la borne synchronisé ($employes employé(s))');
         } else {
-          print('⚠️ Personnel de la borne indisponible — ${snapshot['erreur']}');
+          print(
+            '⚠️ Personnel de la borne indisponible — ${snapshot['erreur']}',
+          );
           print('   Le cache précédent a été purgé (pas de repli).');
         }
       }

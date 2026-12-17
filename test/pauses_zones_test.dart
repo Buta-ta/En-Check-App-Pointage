@@ -113,7 +113,9 @@ void main() {
 
   group('rappelSensGrille — le rappel suit la grille, pas un délai fixe', () {
     test('dépassement du créneau → rappel', () {
-      final debut = DateTime.now().toUtc().subtract(const Duration(minutes: 96));
+      final debut = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 96),
+      );
       expect(
         PauseService.rappelSensGrille(
           debutUtc: debut,
@@ -125,7 +127,9 @@ void main() {
     });
 
     test('dans la tolérance → pas de rappel', () {
-      final debut = DateTime.now().toUtc().subtract(const Duration(minutes: 70));
+      final debut = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 70),
+      );
       expect(
         PauseService.rappelSensGrille(
           debutUtc: debut,
@@ -137,8 +141,12 @@ void main() {
     });
 
     test('sans créneau → ancien délai de 75 min', () {
-      final court = DateTime.now().toUtc().subtract(const Duration(minutes: 74));
-      final long_ = DateTime.now().toUtc().subtract(const Duration(minutes: 76));
+      final court = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 74),
+      );
+      final long_ = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 76),
+      );
       expect(
         PauseService.rappelSensGrille(
           debutUtc: court,

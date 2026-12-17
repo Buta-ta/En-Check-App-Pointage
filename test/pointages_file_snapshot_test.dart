@@ -27,41 +27,48 @@ void main() {
     if (await repertoire.exists()) await repertoire.delete(recursive: true);
   });
 
-  test('la génération persiste et change à chaque ajout/retrait, même file vide',
-      () async {
-    final avant = await LocalDatabase.instantaneFilePointages(enLigne: true);
-    expect(avant['etat'], 'synchronise');
-    expect(avant['enAttente'], 0);
-    expect(avant['generation'], 0);
+  test(
+    'la génération persiste et change à chaque ajout/retrait, même file vide',
+    () async {
+      final avant = await LocalDatabase.instantaneFilePointages(enLigne: true);
+      expect(avant['etat'], 'synchronise');
+      expect(avant['enAttente'], 0);
+      expect(avant['generation'], 0);
 
-    final id = await LocalDatabase.sauvegarderPointagePending(
-      employeeId: 'employee-test',
-      enterpriseId: 'enterprise-test',
-      checkType: 'in',
-    );
-    final apresAjout =
-        await LocalDatabase.instantaneFilePointages(enLigne: true);
-    expect(apresAjout['instance'], avant['instance']);
-    expect(apresAjout['generation'], 1);
-    expect(apresAjout['enAttente'], 1);
-    expect(apresAjout['etat'], 'inconnu');
+      final id = await LocalDatabase.sauvegarderPointagePending(
+        employeeId: 'employee-test',
+        enterpriseId: 'enterprise-test',
+        checkType: 'in',
+      );
+      final apresAjout = await LocalDatabase.instantaneFilePointages(
+        enLigne: true,
+      );
+      expect(apresAjout['instance'], avant['instance']);
+      expect(apresAjout['generation'], 1);
+      expect(apresAjout['enAttente'], 1);
+      expect(apresAjout['etat'], 'inconnu');
 
-    await LocalDatabase.definirEtatSynchronisationPointages('synchronise');
-    await LocalDatabase.supprimerPointagePending(id);
-    final apresRetrait =
-        await LocalDatabase.instantaneFilePointages(enLigne: true);
-    expect(apresRetrait['instance'], avant['instance']);
-    expect(apresRetrait['generation'], 2);
-    expect(apresRetrait['enAttente'], 0);
-    expect(apresRetrait['etat'], 'inconnu');
-  });
+      await LocalDatabase.definirEtatSynchronisationPointages('synchronise');
+      await LocalDatabase.supprimerPointagePending(id);
+      final apresRetrait = await LocalDatabase.instantaneFilePointages(
+        enLigne: true,
+      );
+      expect(apresRetrait['instance'], avant['instance']);
+      expect(apresRetrait['generation'], 2);
+      expect(apresRetrait['enAttente'], 0);
+      expect(apresRetrait['etat'], 'inconnu');
+    },
+  );
 
-  test('les doublons de suppression ne changent pas artificiellement la génération',
-      () async {
-    await LocalDatabase.supprimerPointagePending(987654);
-    final snapshot =
-        await LocalDatabase.instantaneFilePointages(enLigne: true);
-    expect(snapshot['generation'], 0);
-    expect(snapshot['enAttente'], 0);
-  });
+  test(
+    'les doublons de suppression ne changent pas artificiellement la génération',
+    () async {
+      await LocalDatabase.supprimerPointagePending(987654);
+      final snapshot = await LocalDatabase.instantaneFilePointages(
+        enLigne: true,
+      );
+      expect(snapshot['generation'], 0);
+      expect(snapshot['enAttente'], 0);
+    },
+  );
 }

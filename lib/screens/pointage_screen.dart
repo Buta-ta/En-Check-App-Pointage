@@ -47,10 +47,10 @@ import '../services/theme_service.dart';
 import '../services/sync_service.dart';
 import '../services/photo_service_interface.dart';
 import '../services/geofencing_service.dart';
-import '../services/heure_pointage.dart';   // ⭐ LIVRAISON 21
+import '../services/heure_pointage.dart'; // ⭐ LIVRAISON 21
 import '../services/pause_service.dart'; // ⏸ VISIBILITÉ DES PAUSES — le bouton du haut de l'écran
 import '../services/semaine_pause_transition.dart';
-import '../services/trusted_punch_service.dart';   // ⭐ LIVRAISON 22
+import '../services/trusted_punch_service.dart'; // ⭐ LIVRAISON 22
 import '../services/mesure_perf.dart'; // ⏱ LOT 1 VITESSE — mesure p50/p95 du retour à l'accueil
 import '../services/annonce_vocale_service.dart';
 import 'package:uuid/uuid.dart'; // ⭐ JETON D'INTENTION (conception pauses, 22/11)
@@ -62,7 +62,7 @@ import 'face_enrollment_screen.dart';
 import 'face_pointage_screen.dart';
 import '../services/face_recognition_service_provider.dart';
 import 'package:geolocator/geolocator.dart'
-if (dart.library.html) '../stubs/geolocator_stub.dart';
+    if (dart.library.html) '../stubs/geolocator_stub.dart';
 
 class PointageScreen extends StatefulWidget {
   const PointageScreen({super.key});
@@ -99,10 +99,14 @@ class _BlocSalutState extends State<_BlocSalut>
     vsync: this,
     duration: const Duration(milliseconds: 300),
   );
-  late final Animation<double> _opacite =
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-  late final Animation<double> _echelle = Tween<double>(begin: 0.97, end: 1.0)
-      .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+  late final Animation<double> _opacite = CurvedAnimation(
+    parent: _ctrl,
+    curve: Curves.easeOut,
+  );
+  late final Animation<double> _echelle = Tween<double>(
+    begin: 0.97,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
 
   @override
   void initState() {
@@ -211,8 +215,7 @@ class _PointageScreenState extends State<PointageScreen> {
         qrActif: _moduleQRActif,
         reconnaissanceFacialeActive: _moduleRecoFacialeActif,
         modeFacial: _faceConfig['pointage_mode']?.toString(),
-        repliFacialAutorise:
-            _faceConfig['fallback_allowed'] as bool? ?? true,
+        repliFacialAutorise: _faceConfig['fallback_allowed'] as bool? ?? true,
       );
 
   // 🤖 Mode personnel
@@ -295,9 +298,13 @@ class _PointageScreenState extends State<PointageScreen> {
     ConnectivityService.etatEnLigne.addListener(_surChangementReseau);
     _chargerEtatBail();
     _timerBail = Timer.periodic(
-        const Duration(minutes: 1), (_) => _chargerEtatBail());
+      const Duration(minutes: 1),
+      (_) => _chargerEtatBail(),
+    );
     _timer = Timer.periodic(
-        const Duration(seconds: 1), (timer) => _mettreAJourHeure());
+      const Duration(seconds: 1),
+      (timer) => _mettreAJourHeure(),
+    );
     _initialiserApp();
     // Référence de version : la signature du bundle servi au démarrage sert
     // de base à la détection de « nouvelle version disponible ».
@@ -395,8 +402,9 @@ class _PointageScreenState extends State<PointageScreen> {
     MethodePointage? dernier;
     try {
       final preferences = await SharedPreferences.getInstance();
-      final valeurMemorisee =
-          preferences.getString(_cleModePointageChoisi(entrepriseId));
+      final valeurMemorisee = preferences.getString(
+        _cleModePointageChoisi(entrepriseId),
+      );
       dernier = ModePointagePolicy.choixMemorise(
         modesDisponibles: modes,
         valeurMemorisee: valeurMemorisee,
@@ -437,8 +445,7 @@ class _PointageScreenState extends State<PointageScreen> {
     setState(() {
       _moduleQRActif = prefs.getBool('module_qr_scanner') ?? false;
       _modulePhotoActif = prefs.getBool('module_photo_pointage') ?? false;
-      _moduleGeofencingActif =
-          prefs.getBool('module_geolocalisation') ?? false;
+      _moduleGeofencingActif = prefs.getBool('module_geolocalisation') ?? false;
       _moduleRecoFacialeActif =
           prefs.getBool('module_reconnaissance_faciale') ?? false;
       _faceEnrolled = prefs.getBool('face_enrolled') ?? false;
@@ -477,7 +484,8 @@ class _PointageScreenState extends State<PointageScreen> {
 
     try {
       final config = await SupabaseService.getConfigRecoFaciale(
-          entrepriseSelectionnee!['id']);
+        entrepriseSelectionnee!['id'],
+      );
       await LocalDatabase.sauvegarderConfigFaciale(config);
       final kioskMode = config['kiosk_mode_enabled'] as bool? ?? false;
       // 🖥️ CONTRAT ÉTAPE 3 — un défaut de config ne rétrograde JAMAIS une
@@ -512,10 +520,15 @@ class _PointageScreenState extends State<PointageScreen> {
     // COMPLET de encheck_borne_personnel (jeton borne `bk1_`, remplacement
     // intégral, expiration cache_expire_le). Aucun repli sur la v1 ni sur
     // des lectures directes en cas d'erreur.
-    if (!await BorneService.aUnBailValide() && !await BorneService.aUnSecret()) {
+    if (!await BorneService.aUnBailValide() &&
+        !await BorneService.aUnSecret()) {
       // Jamais provisionnée : bandeau « Borne à activer », pas de popup à
       // chaque ouverture.
-      if (mounted) setState(() { _bornePrete = false; _etatBorne = 'aActiver'; });
+      if (mounted)
+        setState(() {
+          _bornePrete = false;
+          _etatBorne = 'aActiver';
+        });
       return;
     }
     final resultat = await BorneService.synchroniserPersonnel();
@@ -530,7 +543,8 @@ class _PointageScreenState extends State<PointageScreen> {
       // ⭐ PTG-01.5 : un refus ne s'affirme que s'il est prouvé ; une erreur
       // réseau ou inconnue reste « non vérifié ».
       final err = (resultat['erreur'] ?? '').toLowerCase();
-      final refuse = err.contains('autoris') ||
+      final refuse =
+          err.contains('autoris') ||
           err.contains('refus') ||
           err.contains('interdit') ||
           err.contains('reconnu');
@@ -539,8 +553,9 @@ class _PointageScreenState extends State<PointageScreen> {
           _bornePrete = false;
           _etatBorne = refuse ? 'refusee' : 'inconnu';
         });
-        _afficherErreur(resultat['erreur'] ??
-            'Synchronisation du personnel impossible.');
+        _afficherErreur(
+          resultat['erreur'] ?? 'Synchronisation du personnel impossible.',
+        );
       }
     }
   }
@@ -559,18 +574,23 @@ class _PointageScreenState extends State<PointageScreen> {
         entrepriseSelectionnee != null &&
         await BorneService.cacheValide()) {
       final employes = await LocalDatabase.getEmployeesCache();
-      final embeddings =
-          await LocalDatabase.getTousEmbeddings(entrepriseSelectionnee!['id']);
-      final avecVisage = embeddings
-          .map((e) => e['employee_id'] as String?)
-          .whereType<String>()
-          .toSet();
-      nonEnroles = employes
-          .where((e) =>
-              e['is_active'] != false &&
-              (e['id'] is String) &&
-              !avecVisage.contains(e['id']))
-          .toList();
+      final embeddings = await LocalDatabase.getTousEmbeddings(
+        entrepriseSelectionnee!['id'],
+      );
+      final avecVisage =
+          embeddings
+              .map((e) => e['employee_id'] as String?)
+              .whereType<String>()
+              .toSet();
+      nonEnroles =
+          employes
+              .where(
+                (e) =>
+                    e['is_active'] != false &&
+                    (e['id'] is String) &&
+                    !avecVisage.contains(e['id']),
+              )
+              .toList();
     }
 
     if (mounted) {
@@ -594,7 +614,7 @@ class _PointageScreenState extends State<PointageScreen> {
     if (id == null) return;
     try {
       await TrustedPunchService.contacterServeur(enterpriseId: id);
-      if (mounted) setState(() {});   // l'horloge et l'avis se remettent à jour
+      if (mounted) setState(() {}); // l'horloge et l'avis se remettent à jour
     } catch (e) {
       print('⚠️ fuseau de l\'entreprise indisponible : $e');
     }
@@ -656,14 +676,11 @@ class _PointageScreenState extends State<PointageScreen> {
         unawaited(_chargerAnnoncesAccueil(id, generation, chargerCache: true));
       }
     });
-    _timerAnnoncesAccueil = Timer.periodic(
-      const Duration(minutes: 30),
-      (_) {
-        if (_annoncesEntrepriseId != id) return;
-        final prochaineGeneration = ++_generationAnnoncesAccueil;
-        unawaited(_chargerAnnoncesAccueil(id, prochaineGeneration));
-      },
-    );
+    _timerAnnoncesAccueil = Timer.periodic(const Duration(minutes: 30), (_) {
+      if (_annoncesEntrepriseId != id) return;
+      final prochaineGeneration = ++_generationAnnoncesAccueil;
+      unawaited(_chargerAnnoncesAccueil(id, prochaineGeneration));
+    });
   }
 
   bool _annoncesGenerationValide(String id, int generation) {
@@ -751,10 +768,11 @@ class _PointageScreenState extends State<PointageScreen> {
                             ),
                             IconButton(
                               tooltip: 'Fermer les annonces',
-                              onPressed: () =>
-                                  Navigator.of(sheetContext).pop(),
-                              icon: Icon(Icons.close,
-                                  color: palette.texteSecondaire),
+                              onPressed: () => Navigator.of(sheetContext).pop(),
+                              icon: Icon(
+                                Icons.close,
+                                color: palette.texteSecondaire,
+                              ),
                             ),
                           ],
                         ),
@@ -797,11 +815,12 @@ class _PointageScreenState extends State<PointageScreen> {
   Future<void> _completerPaysEntreprise(String entrepriseId) async {
     if (!ConnectivityService.isOnline) return;
     try {
-      final row = await SupabaseService.client
-          .from('enterprises')
-          .select('country_code')
-          .eq('id', entrepriseId)
-          .maybeSingle();
+      final row =
+          await SupabaseService.client
+              .from('enterprises')
+              .select('country_code')
+              .eq('id', entrepriseId)
+              .maybeSingle();
       final paysTrouve = row?['country_code']?.toString();
       if (paysTrouve == null || paysTrouve.isEmpty) return;
       final prefs = await SharedPreferences.getInstance();
@@ -818,14 +837,17 @@ class _PointageScreenState extends State<PointageScreen> {
     if (!ConnectivityService.isOnline || _faceEmployeeId == null) return;
 
     try {
-      final statutSupabase =
-      await SupabaseService.getStatutEnrolement(_faceEmployeeId!);
+      final statutSupabase = await SupabaseService.getStatutEnrolement(
+        _faceEmployeeId!,
+      );
       if (statutSupabase?['status'] == 'approved') {
-        final enrollment =
-        await SupabaseService.getEnrolementActif(_faceEmployeeId!);
+        final enrollment = await SupabaseService.getEnrolementActif(
+          _faceEmployeeId!,
+        );
         if (enrollment != null && entrepriseSelectionnee != null) {
-          final embedding =
-          List<double>.from(enrollment['face_embedding'] as List);
+          final embedding = List<double>.from(
+            enrollment['face_embedding'] as List,
+          );
           await LocalDatabase.sauvegarderEmbedding(
             employeeId: _faceEmployeeId!,
             enterpriseId: entrepriseSelectionnee!['id'],
@@ -857,12 +879,27 @@ class _PointageScreenState extends State<PointageScreen> {
     //    serveur l'a annoncé (HeurePointage), sinon celui de la tablette.
     final now = HeurePointage.maintenant();
     final jours = [
-      'Dimanche', 'Lundi', 'Mardi', 'Mercredi',
-      'Jeudi', 'Vendredi', 'Samedi'
+      'Dimanche',
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
     ];
     final mois = [
-      'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-      'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+      'Janvier',
+      'Février',
+      'Mars',
+      'Avril',
+      'Mai',
+      'Juin',
+      'Juillet',
+      'Août',
+      'Septembre',
+      'Octobre',
+      'Novembre',
+      'Décembre',
     ];
     final nouvelleHeure =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
@@ -897,7 +934,9 @@ class _PointageScreenState extends State<PointageScreen> {
       return await _verifierPositionGPSInterne();
     } finally {
       await MesurePerf.enregistrer(
-          'action_pointage_gps', chrono.elapsedMilliseconds);
+        'action_pointage_gps',
+        chrono.elapsedMilliseconds,
+      );
     }
   }
 
@@ -912,21 +951,23 @@ class _PointageScreenState extends State<PointageScreen> {
         if (raison == 'permission') {
           // Refus RÉEL de la localisation : réglage à corriger, message clair.
           _afficherErreur(
-              'Localisation refusée pour ce site.\n\n'
-              'Sur iPad (Safari) : Réglages › Safari › Localisation,\n'
-              'ou le bouton « aA » de la page › Paramètres du site › '
-              'Localisation › Autoriser.\n\n'
-              'Sur Android : Réglages › Applications › Navigateur › '
-              'Autorisations › Position.');
+            'Localisation refusée pour ce site.\n\n'
+            'Sur iPad (Safari) : Réglages › Safari › Localisation,\n'
+            'ou le bouton « aA » de la page › Paramètres du site › '
+            'Localisation › Autoriser.\n\n'
+            'Sur Android : Réglages › Applications › Navigateur › '
+            'Autorisations › Position.',
+          );
           setState(() => chargement = false);
           return false;
         }
 
         if (raison == 'service') {
           _afficherErreur(
-              'Services de localisation désactivés sur la tablette.\n\n'
-              'Réglages › Confidentialité et sécurité › '
-              'Services de localisation › Activés.');
+            'Services de localisation désactivés sur la tablette.\n\n'
+            'Réglages › Confidentialité et sécurité › '
+            'Services de localisation › Activés.',
+          );
           setState(() => chargement = false);
           return false;
         }
@@ -936,11 +977,14 @@ class _PointageScreenState extends State<PointageScreen> {
         // Même philosophie que le « catch » plus bas : on enregistre quand
         // même, avec un avertissement honnête.
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                '⚠️ Position introuvable (GPS faible ?) — pointage enregistré sans contrôle de zone.'),
-            backgroundColor: EnCheckColors.terreChaude,
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '⚠️ Position introuvable (GPS faible ?) — pointage enregistré sans contrôle de zone.',
+              ),
+              backgroundColor: EnCheckColors.terreChaude,
+            ),
+          );
         }
         setState(() {
           chargement = false;
@@ -980,9 +1024,13 @@ class _PointageScreenState extends State<PointageScreen> {
 
   Future<void> _lancerSynchronisation() async {
     if (!ConnectivityService.isOnline) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
           content: Text(
-              'Hors ligne — les pointages sont gardés sur l\'appareil et partiront au retour du réseau.')));
+            'Hors ligne — les pointages sont gardés sur l\'appareil et partiront au retour du réseau.',
+          ),
+        ),
+      );
       return;
     }
     final avant = pointagesEnAttente;
@@ -1002,18 +1050,18 @@ class _PointageScreenState extends State<PointageScreen> {
         message = 'Pointages reçus par le serveur ($avant).';
         fond = EnCheckColors.succes;
       } else if (apres > 0) {
-        message = apres > 1
-            ? '$apres pointages encore en attente — réessayez.'
-            : '$apres pointage encore en attente — réessayez.';
+        message =
+            apres > 1
+                ? '$apres pointages encore en attente — réessayez.'
+                : '$apres pointage encore en attente — réessayez.';
         fond = EnCheckColors.erreur;
       } else {
         message = 'Tout est à jour.';
         fond = EnCheckColors.succes;
       }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(message),
-        backgroundColor: fond,
-      ));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message), backgroundColor: fond));
     }
   }
 
@@ -1028,8 +1076,9 @@ class _PointageScreenState extends State<PointageScreen> {
     final entrepriseId = entrepriseSelectionnee?['id']?.toString();
     if (entrepriseId == null) return;
     try {
-      final liste =
-          await PauseService.pausesOuvertes(enterpriseId: entrepriseId);
+      final liste = await PauseService.pausesOuvertes(
+        enterpriseId: entrepriseId,
+      );
       // ⭐ LOT 2 (§3.3) : le rappel suit la GRILLE, pas un délai fixe.
       //    La prévue vient de la base (`encheck_pause_prevue`, cachée) et les
       //    seuils de `encheck_seuil` — jamais de chiffre inventé. Le texte
@@ -1049,9 +1098,10 @@ class _PointageScreenState extends State<PointageScreen> {
         final dureeMin = maintenant.difference(debut).inMinutes;
         final prevision = await _previsionPauseDe(p);
         final minutesBrutes = prevision['minutes'];
-        final prevue = prevision['trouvee'] == true && minutesBrutes is num
-            ? minutesBrutes.toInt()
-            : null;
+        final prevue =
+            prevision['trouvee'] == true && minutesBrutes is num
+                ? minutesBrutes.toInt()
+                : null;
         p['prevue_minutes'] = prevue;
         p['prevue_etat'] = prevision['etat'];
         p['prevue_verification'] = prevision['verification'];
@@ -1064,10 +1114,11 @@ class _PointageScreenState extends State<PointageScreen> {
           maxMinutes: plafond,
         );
         // Texte figé dès que le dépassement du créneau est avéré.
-        p['texte_depassement'] = (ecart != null && ecart > tolerance)
-            ? 'En pause depuis ${_dureeHM(Duration(minutes: dureeMin < 0 ? 0 : dureeMin))}'
-                ' · dépassement de $ecart min'
-            : null;
+        p['texte_depassement'] =
+            (ecart != null && ecart > tolerance)
+                ? 'En pause depuis ${_dureeHM(Duration(minutes: dureeMin < 0 ? 0 : dureeMin))}'
+                    ' · dépassement de $ecart min'
+                : null;
         final seuilRappel = PauseService.seuilRappelPause(
           etat: prevision['etat'] as String?,
           trouvee: prevision['trouvee'] == true,
@@ -1075,8 +1126,10 @@ class _PointageScreenState extends State<PointageScreen> {
           toleranceMinutes: tolerance,
         );
         p['rappel'] = seuilRappel != null && dureeMin >= seuilRappel;
-        p['rappel_generique'] = prevision['etat'] == 'desactive' &&
-            seuilRappel != null && dureeMin >= seuilRappel;
+        p['rappel_generique'] =
+            prevision['etat'] == 'desactive' &&
+            seuilRappel != null &&
+            dureeMin >= seuilRappel;
       }
       if (mounted) {
         setState(() => _pausesOuvertes = liste);
@@ -1140,19 +1193,19 @@ class _PointageScreenState extends State<PointageScreen> {
     var horsSite = false;
     try {
       if (_moduleGeofencingActif) {
-        final position =
-            await GeofencingService.obtenirPosition(tentatives: 1);
+        final position = await GeofencingService.obtenirPosition(tentatives: 1);
         if (position != null) {
           final zone = await GeofencingService.verifierZone(
-              enterpriseId: entrepriseId, position: position);
+            enterpriseId: entrepriseId,
+            position: position,
+          );
           horsSite = zone['is_within_zone'] == false;
         }
       }
     } catch (_) {}
 
     // État actuel : local ∪ base (la fusion est dans PauseService).
-    final liste =
-        await PauseService.pausesOuvertes(enterpriseId: entrepriseId);
+    final liste = await PauseService.pausesOuvertes(enterpriseId: entrepriseId);
     Map<String, dynamic>? ouverte;
     for (final p in liste) {
       if (p['employee_id'] == employeId) ouverte = p;
@@ -1180,244 +1233,300 @@ class _PointageScreenState extends State<PointageScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _avecEchapFermeture(
-        ctx,
-        StatefulBuilder(
-        builder: (ctx, setEtat) {
-          final estOuverte = ouverte != null;
-          DateTime? debut;
-          if (estOuverte) {
-            debut = HeurePointage.instantDe(ouverte!['debut']);
-          }
-          final rappel = debut != null && PauseService.rappelDepasse(debut);
-          if (rappel) rappelAffiche = true;
-          final heureDebut = debut == null
-              ? ''
-              : (PauseService.heureCourteDe(
-                  debut.toUtc().toIso8601String()));
+      builder:
+          (ctx) => _avecEchapFermeture(
+            ctx,
+            StatefulBuilder(
+              builder: (ctx, setEtat) {
+                final estOuverte = ouverte != null;
+                DateTime? debut;
+                if (estOuverte) {
+                  debut = HeurePointage.instantDe(ouverte!['debut']);
+                }
+                final rappel =
+                    debut != null && PauseService.rappelDepasse(debut);
+                if (rappel) rappelAffiche = true;
+                final heureDebut =
+                    debut == null
+                        ? ''
+                        : (PauseService.heureCourteDe(
+                          debut.toUtc().toIso8601String(),
+                        ));
 
-          return Container(
-            decoration: BoxDecoration(
-              color: Theme.of(ctx).cardColor,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 16,
-              bottom: 20 + MediaQuery.of(ctx).viewInsets.bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: EnCheckColors.gris.withOpacity(0.4),
-                      borderRadius: BorderRadius.circular(2),
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).cardColor,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Icon(
-                      estOuverte ? Icons.pause_circle : Icons.timer_outlined,
-                      color: EnCheckColors.terreChaude,
-                      size: 28,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nom,
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w700),
+                  padding: EdgeInsets.only(
+                    left: 20,
+                    right: 20,
+                    top: 16,
+                    bottom: 20 + MediaQuery.of(ctx).viewInsets.bottom,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: EnCheckColors.gris.withOpacity(0.4),
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          if (matricule != null && matricule.isNotEmpty)
-                            Text(
-                              matricule,
-                              style: const TextStyle(
-                                  fontSize: 12, color: EnCheckColors.gris),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Icon(
+                            estOuverte
+                                ? Icons.pause_circle
+                                : Icons.timer_outlined,
+                            color: EnCheckColors.terreChaude,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  nom,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (matricule != null && matricule.isNotEmpty)
+                                  Text(
+                                    matricule,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: EnCheckColors.gris,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (horsSite)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EnCheckColors.terreChaude.withOpacity(
+                                  0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                '📍 Hors site',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: EnCheckColors.terreChaude,
+                                ),
+                              ),
                             ),
                         ],
                       ),
-                    ),
-                    if (horsSite)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: EnCheckColors.terreChaude.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 14),
+                      Text(
+                        estOuverte
+                            ? 'En pause depuis $heureDebut'
+                            : 'Prêt pour la pause ?',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
-                        child: const Text('📍 Hors site',
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: EnCheckColors.terreChaude)),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  estOuverte
-                      ? 'En pause depuis $heureDebut'
-                      : 'Prêt pour la pause ?',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-                if (estOuverte && rappelAffiche) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: EnCheckColors.terreChaude.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.alarm,
-                            size: 16, color: EnCheckColors.terreChaude),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Toujours en pause ? Touche ▶ Je reprends si tu es de retour.',
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: EnCheckColors.terreChaude),
+                      if (estOuverte && rappelAffiche) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: EnCheckColors.terreChaude.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.alarm,
+                                size: 16,
+                                color: EnCheckColors.terreChaude,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Toujours en pause ? Touche ▶ Je reprends si tu es de retour.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: EnCheckColors.terreChaude,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                const Text('Motif facultatif :',
-                    style:
-                        TextStyle(fontSize: 12, color: EnCheckColors.gris)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final motif in PauseService.motifs)
-                      ChoiceChip(
-                        label: Text(motif),
-                        selected: motifChoisi == motif,
-                        selectedColor:
-                            EnCheckColors.terreChaude.withOpacity(0.2),
-                        onSelected: (_) async {
-                          final nouveau =
-                              (motifChoisi == motif) ? null : motif;
-                          setEtat(() => motifChoisi = nouveau);
-                          if (estOuverte) {
-                            // Modifiable tant que la pause est ouverte.
-                            await PauseService.changerMotif(
-                                employeeId: employeId, motif: nouveau);
-                          }
-                        },
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Motif facultatif :',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: EnCheckColors.gris,
+                        ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: actionEnCours
-                      ? null
-                      : () async {
-                          setEtat(() => actionEnCours = true);
-                          try {
-                            if (estOuverte) {
-                              await PauseService.reprendre(
-                                employeeId: employeId,
-                                enterpriseId: entrepriseId,
-                              );
-                            } else {
-                              ouverte = await PauseService.partirEnPause(
-                                employeeId: employeId,
-                                enterpriseId: entrepriseId,
-                                nom: nom,
-                                matricule: matricule,
-                                motif: motifChoisi,
-                                depuisBorne: _kioskMode,
-                              );
-                            }
-                            if (!ctx.mounted) return;
-                            Navigator.of(ctx).pop();
-                            final horsLigne = !ConnectivityService.isOnline;
-                            // ⭐ Texte figé (conception 22/11) : « Pause
-                            //    commencée — reprise prévue à 17:12 » quand la
-                            //    grille donne la durée ; sinon les textes
-                            //    existants. Jamais de reprise prévue inventée.
-                            String? reprisePrevue;
-                            final previsionAverifier = !estOuverte &&
-                                ['desactive', 'inconnu', 'indisponible', 'session', 'synchronisation']
-                                    .contains(ouverte?['prevue_etat']);
-                            if (!estOuverte && ouverte != null) {
-                              final d =
-                                  HeurePointage.instantDe(ouverte!['debut']);
-                              final m = (ouverte!['prevue_minutes'] as num?)
-                                  ?.toInt();
-                              if (d != null && m != null) {
-                                reprisePrevue = PauseService.heureCourteDe(d
-                                    .add(Duration(minutes: m))
-                                    .toIso8601String());
-                              }
-                            }
-                            if (mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(
-                                content: Text(estOuverte
-                                    ? (horsLigne
-                                        ? '▶ Reprise enregistrée hors-ligne : elle sera synchronisée.'
-                                        : '▶ Reprise enregistrée. Bon service !')
-                                    : (horsLigne
-                                        ? '⏸ Pause enregistrée hors-ligne : elle sera synchronisée.'
-                                        : (reprisePrevue != null
-                                            ? 'Pause commencée — reprise prévue à $reprisePrevue'
-                                            : (previsionAverifier
-                                                ? (ouverte?['prevue_etat'] == 'desactive'
-                                                    ? '⏸ Pause enregistrée. Planning désactivé.'
-                                                    : '⏸ Pause enregistrée. Horaire à vérifier.')
-                                                : '⏸ Pause enregistrée. Bonne pause !')))),
-                                backgroundColor: estOuverte
-                                    ? EnCheckColors.succes
-                                    : EnCheckColors.terreChaude,
-                              ));
-                              _chargerPausesOuvertes();
-                            }
-                          } catch (e) {
-                            setEtat(() => actionEnCours = false);
-                            if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-                                  content:
-                                      Text("Impossible d'enregistrer : $e")));
-                            }
-                          }
-                        },
-                  icon: Icon(estOuverte ? Icons.play_arrow : Icons.pause),
-                  label: Text(estOuverte
-                      ? '▶ Je reprends'
-                      : '⏸ Je pars en pause'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: estOuverte
-                        ? EnCheckColors.succes
-                        : EnCheckColors.terreChaude,
-                    foregroundColor: EnCheckColors.blanc,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (final motif in PauseService.motifs)
+                            ChoiceChip(
+                              label: Text(motif),
+                              selected: motifChoisi == motif,
+                              selectedColor: EnCheckColors.terreChaude
+                                  .withOpacity(0.2),
+                              onSelected: (_) async {
+                                final nouveau =
+                                    (motifChoisi == motif) ? null : motif;
+                                setEtat(() => motifChoisi = nouveau);
+                                if (estOuverte) {
+                                  // Modifiable tant que la pause est ouverte.
+                                  await PauseService.changerMotif(
+                                    employeeId: employeId,
+                                    motif: nouveau,
+                                  );
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      ElevatedButton.icon(
+                        onPressed:
+                            actionEnCours
+                                ? null
+                                : () async {
+                                  setEtat(() => actionEnCours = true);
+                                  try {
+                                    if (estOuverte) {
+                                      await PauseService.reprendre(
+                                        employeeId: employeId,
+                                        enterpriseId: entrepriseId,
+                                      );
+                                    } else {
+                                      ouverte =
+                                          await PauseService.partirEnPause(
+                                            employeeId: employeId,
+                                            enterpriseId: entrepriseId,
+                                            nom: nom,
+                                            matricule: matricule,
+                                            motif: motifChoisi,
+                                            depuisBorne: _kioskMode,
+                                          );
+                                    }
+                                    if (!ctx.mounted) return;
+                                    Navigator.of(ctx).pop();
+                                    final horsLigne =
+                                        !ConnectivityService.isOnline;
+                                    // ⭐ Texte figé (conception 22/11) : « Pause
+                                    //    commencée — reprise prévue à 17:12 » quand la
+                                    //    grille donne la durée ; sinon les textes
+                                    //    existants. Jamais de reprise prévue inventée.
+                                    String? reprisePrevue;
+                                    final previsionAverifier =
+                                        !estOuverte &&
+                                        [
+                                          'desactive',
+                                          'inconnu',
+                                          'indisponible',
+                                          'session',
+                                          'synchronisation',
+                                        ].contains(ouverte?['prevue_etat']);
+                                    if (!estOuverte && ouverte != null) {
+                                      final d = HeurePointage.instantDe(
+                                        ouverte!['debut'],
+                                      );
+                                      final m =
+                                          (ouverte!['prevue_minutes'] as num?)
+                                              ?.toInt();
+                                      if (d != null && m != null) {
+                                        reprisePrevue =
+                                            PauseService.heureCourteDe(
+                                              d
+                                                  .add(Duration(minutes: m))
+                                                  .toIso8601String(),
+                                            );
+                                      }
+                                    }
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            estOuverte
+                                                ? (horsLigne
+                                                    ? '▶ Reprise enregistrée hors-ligne : elle sera synchronisée.'
+                                                    : '▶ Reprise enregistrée. Bon service !')
+                                                : (horsLigne
+                                                    ? '⏸ Pause enregistrée hors-ligne : elle sera synchronisée.'
+                                                    : (reprisePrevue != null
+                                                        ? 'Pause commencée — reprise prévue à $reprisePrevue'
+                                                        : (previsionAverifier
+                                                            ? (ouverte?['prevue_etat'] ==
+                                                                    'desactive'
+                                                                ? '⏸ Pause enregistrée. Planning désactivé.'
+                                                                : '⏸ Pause enregistrée. Horaire à vérifier.')
+                                                            : '⏸ Pause enregistrée. Bonne pause !'))),
+                                          ),
+                                          backgroundColor:
+                                              estOuverte
+                                                  ? EnCheckColors.succes
+                                                  : EnCheckColors.terreChaude,
+                                        ),
+                                      );
+                                      _chargerPausesOuvertes();
+                                    }
+                                  } catch (e) {
+                                    setEtat(() => actionEnCours = false);
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            "Impossible d'enregistrer : $e",
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                        icon: Icon(estOuverte ? Icons.play_arrow : Icons.pause),
+                        label: Text(
+                          estOuverte ? '▶ Je reprends' : '⏸ Je pars en pause',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              estOuverte
+                                  ? EnCheckColors.succes
+                                  : EnCheckColors.terreChaude,
+                          foregroundColor: EnCheckColors.blanc,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                );
+              },
             ),
-          );
-        },
-        ),
-      ),
+          ),
     );
 
     _annulerFluxPause();
@@ -1436,21 +1545,24 @@ class _PointageScreenState extends State<PointageScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.pause_circle_outline,
-              size: 18, color: EnCheckColors.terreChaude),
+          const Icon(
+            Icons.pause_circle_outline,
+            size: 18,
+            color: EnCheckColors.terreChaude,
+          ),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
               '⏸ MODE PAUSE — identifiez-vous comme pour pointer',
-              style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
           ),
           TextButton(
             onPressed: _annulerFluxPause,
-            child: const Text('ANNULER',
-                style: TextStyle(
-                    fontSize: 11, color: EnCheckColors.gris)),
+            child: const Text(
+              'ANNULER',
+              style: TextStyle(fontSize: 11, color: EnCheckColors.gris),
+            ),
           ),
         ],
       ),
@@ -1471,9 +1583,10 @@ class _PointageScreenState extends State<PointageScreen> {
       //    reconnaissance — la page s'ouvre immédiatement. Le résultat
       //    (_verificationZone) se propage par rebuild ; la page attend ce
       //    futur juste avant d'enregistrer (verificationZoneFuture).
-      _futureZone = (_moduleGeofencingActif && _intention != 'pause')
-          ? _verifierPositionGPS()
-          : null;
+      _futureZone =
+          (_moduleGeofencingActif && _intention != 'pause')
+              ? _verifierPositionGPS()
+              : null;
 
       if (_kioskMode) {
         await _lancerPointageFacialKiosk1vN();
@@ -1493,21 +1606,27 @@ class _PointageScreenState extends State<PointageScreen> {
       }
     } finally {
       await MesurePerf.enregistrer(
-          'action_pointage_avant_page', chrono.elapsedMilliseconds);
+        'action_pointage_avant_page',
+        chrono.elapsedMilliseconds,
+      );
     }
   }
 
   Future<void> _lancerPointageFacialKiosk1vN() async {
     // ⏱ MESURE — le chargement des visages depuis la base locale.
     final chronoEmbeddings = Stopwatch()..start();
-    final tousEmbeddings =
-    await LocalDatabase.getTousEmbeddings(entrepriseSelectionnee!['id']);
+    final tousEmbeddings = await LocalDatabase.getTousEmbeddings(
+      entrepriseSelectionnee!['id'],
+    );
     await MesurePerf.enregistrer(
-        'action_pointage_embeddings', chronoEmbeddings.elapsedMilliseconds);
+      'action_pointage_embeddings',
+      chronoEmbeddings.elapsedMilliseconds,
+    );
 
     if (tousEmbeddings.isEmpty) {
       _afficherErreur(
-          'Aucun employé enrôlé. Veuillez d\'abord enrôler les employés.');
+        'Aucun employé enrôlé. Veuillez d\'abord enrôler les employés.',
+      );
       return;
     }
 
@@ -1526,23 +1645,24 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_showFaceEnrollment) {
       final quitter = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Quitter l’enrôlement ?'),
-          content: const Text(
-            'Les captures en cours ne seront pas conservées. '
-            'Vous pourrez reprendre l’enrôlement depuis l’accueil.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Continuer l’enrôlement'),
+        builder:
+            (dialogContext) => AlertDialog(
+              title: const Text('Quitter l’enrôlement ?'),
+              content: const Text(
+                'Les captures en cours ne seront pas conservées. '
+                'Vous pourrez reprendre l’enrôlement depuis l’accueil.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Continuer l’enrôlement'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Retour à l’accueil'),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Retour à l’accueil'),
-            ),
-          ],
-        ),
       );
       if (quitter != true) return;
     }
@@ -1614,11 +1734,13 @@ class _PointageScreenState extends State<PointageScreen> {
 
     if (embeddingData == null) {
       if (ConnectivityService.isOnline) {
-        final enrollment =
-        await SupabaseService.getEnrolementActif(_faceEmployeeId!);
+        final enrollment = await SupabaseService.getEnrolementActif(
+          _faceEmployeeId!,
+        );
         if (enrollment != null && entrepriseSelectionnee != null) {
-          final embedding =
-          List<double>.from(enrollment['face_embedding'] as List);
+          final embedding = List<double>.from(
+            enrollment['face_embedding'] as List,
+          );
           await LocalDatabase.sauvegarderEmbedding(
             employeeId: _faceEmployeeId!,
             enterpriseId: entrepriseSelectionnee!['id'],
@@ -1627,7 +1749,8 @@ class _PointageScreenState extends State<PointageScreen> {
           );
         } else {
           _afficherErreur(
-              'Profil facial introuvable. Veuillez vous ré-enrôler.');
+            'Profil facial introuvable. Veuillez vous ré-enrôler.',
+          );
           return;
         }
       } else {
@@ -1659,138 +1782,171 @@ class _PointageScreenState extends State<PointageScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: Theme.of(context).cardColor,
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: EnCheckColors.terreChaude.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.person_outline,
-                    color: EnCheckColors.terreChaude, size: 24),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Première connexion',
+      builder:
+          (ctx) => StatefulBuilder(
+            builder:
+                (ctx, setModalState) => AlertDialog(
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  title: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: EnCheckColors.terreChaude.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.person_outline,
+                          color: EnCheckColors.terreChaude,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Première connexion',
+                              style: TextStyle(
+                                color: EnCheckColors.terreChaude,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              'Identifiez-vous pour l\'enrôlement',
+                              style: TextStyle(
+                                color: EnCheckColors.gris,
+                                fontSize: 12,
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        afficherPinLocal
+                            ? 'Entrez votre code PIN'
+                            : 'Entrez votre matricule',
                         style: TextStyle(
-                            color: EnCheckColors.terreChaude,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16)),
-                    Text('Identifiez-vous pour l\'enrôlement',
+                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                          fontSize: 14,
+                        ),
+                      ),
+                      // 🩺 (9/12) : toute attente du bouton est EXPLIQUÉE — un clic
+                      //    qui « ne fait rien » est un défaut d'interface.
+                      if (aideSaisie != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          aideSaisie!,
+                          style: const TextStyle(
+                            color: EnCheckColors.erreur,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      TextField(
+                        key: ValueKey('champ-identification-$afficherPinLocal'),
+                        controller:
+                            afficherPinLocal
+                                ? pinController
+                                : matriculeController,
+                        obscureText: afficherPinLocal,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                            color: EnCheckColors.gris,
-                            fontSize: 12,
-                            fontWeight: FontWeight.normal)),
+                          fontSize: 24,
+                          letterSpacing: 8,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).textTheme.bodyLarge?.color,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: afficherPinLocal ? '● ● ● ●' : 'Matricule',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: EnCheckColors.terreChaude,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text(
+                        'Annuler',
+                        style: TextStyle(color: EnCheckColors.gris),
+                      ),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: EnCheckColors.terreChaude,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () async {
+                        // 🩺 TRACE (9/12) : voir dans les journaux ce que le clic
+                        //    reçoit réellement (diagnostic « le bouton ne fait rien »).
+                        print(
+                          '🩺 [identification] clic sur '
+                          '${afficherPinLocal ? "Valider" : "Suivant"} — '
+                          'matricule="${matriculeController.text}" '
+                          'pin=${pinController.text.length} chiffre(s)',
+                        );
+                        if (!afficherPinLocal) {
+                          if (matriculeController.text.trim().isEmpty) {
+                            setModalState(
+                              () =>
+                                  aideSaisie =
+                                      'Entrez d’abord votre matricule, '
+                                      'puis touchez Suivant.',
+                            );
+                            return;
+                          }
+                          aideSaisie = null;
+                          setModalState(() => afficherPinLocal = true);
+                        } else {
+                          if (pinController.text.length < 4) {
+                            setModalState(
+                              () =>
+                                  aideSaisie =
+                                      'Le code PIN comporte au moins '
+                                      '4 chiffres.',
+                            );
+                            return;
+                          }
+                          aideSaisie = null;
+                          Navigator.pop(ctx);
+                          await _identifierEtEnroler(
+                            matriculeController.text,
+                            pinController.text,
+                          );
+                        }
+                      },
+                      child: Text(afficherPinLocal ? 'Valider' : 'Suivant'),
+                    ),
                   ],
                 ),
-              ),
-            ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                afficherPinLocal
-                    ? 'Entrez votre code PIN'
-                    : 'Entrez votre matricule',
-                style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyMedium?.color,
-                    fontSize: 14),
-              ),
-              // 🩺 (9/12) : toute attente du bouton est EXPLIQUÉE — un clic
-              //    qui « ne fait rien » est un défaut d'interface.
-              if (aideSaisie != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  aideSaisie!,
-                  style: const TextStyle(
-                      color: EnCheckColors.erreur, fontSize: 13),
-                ),
-              ],
-              const SizedBox(height: 16),
-              TextField(
-                key: ValueKey('champ-identification-$afficherPinLocal'),
-                controller:
-                afficherPinLocal ? pinController : matriculeController,
-                obscureText: afficherPinLocal,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  letterSpacing: 8,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-                decoration: InputDecoration(
-                  hintText: afficherPinLocal ? '● ● ● ●' : 'Matricule',
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                        color: EnCheckColors.terreChaude, width: 2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Annuler',
-                  style: TextStyle(color: EnCheckColors.gris)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: EnCheckColors.terreChaude,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                // 🩺 TRACE (9/12) : voir dans les journaux ce que le clic
-                //    reçoit réellement (diagnostic « le bouton ne fait rien »).
-                print('🩺 [identification] clic sur '
-                    '${afficherPinLocal ? "Valider" : "Suivant"} — '
-                    'matricule="${matriculeController.text}" '
-                    'pin=${pinController.text.length} chiffre(s)');
-                if (!afficherPinLocal) {
-                  if (matriculeController.text.trim().isEmpty) {
-                    setModalState(() =>
-                        aideSaisie = 'Entrez d’abord votre matricule, '
-                            'puis touchez Suivant.');
-                    return;
-                  }
-                  aideSaisie = null;
-                  setModalState(() => afficherPinLocal = true);
-                } else {
-                  if (pinController.text.length < 4) {
-                    setModalState(() =>
-                        aideSaisie = 'Le code PIN comporte au moins '
-                            '4 chiffres.');
-                    return;
-                  }
-                  aideSaisie = null;
-                  Navigator.pop(ctx);
-                  await _identifierEtEnroler(
-                      matriculeController.text, pinController.text);
-                }
-              },
-              child: Text(afficherPinLocal ? 'Valider' : 'Suivant'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -1806,32 +1962,42 @@ class _PointageScreenState extends State<PointageScreen> {
 
       if (estHorsLigne) {
         employee = await LocalDatabase.verifierEmployeeCache(
-            entrepriseSelectionnee!['id'], matriculeCompletSaisi, pin);
+          entrepriseSelectionnee!['id'],
+          matriculeCompletSaisi,
+          pin,
+        );
       } else {
         employee = await SupabaseService.verifierEmployee(
-            entrepriseSelectionnee!['id'], matriculeCompletSaisi, pin);
+          entrepriseSelectionnee!['id'],
+          matriculeCompletSaisi,
+          pin,
+        );
       }
 
       if (employee == null) {
         setState(() => chargement = false);
         _afficherErreur(
-            _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'pin'));
+          _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'pin'),
+        );
         return;
       }
 
       String statut = 'none';
       if (ConnectivityService.isOnline) {
-        final statutSupabase =
-        await SupabaseService.getStatutEnrolement(employee['id']);
+        final statutSupabase = await SupabaseService.getStatutEnrolement(
+          employee['id'],
+        );
         if (statutSupabase != null) {
           statut = statutSupabase['status'];
 
           if (statut == 'approved') {
-            final enrollment =
-            await SupabaseService.getEnrolementActif(employee['id']);
+            final enrollment = await SupabaseService.getEnrolementActif(
+              employee['id'],
+            );
             if (enrollment != null) {
-              final embedding =
-              List<double>.from(enrollment['face_embedding'] as List);
+              final embedding = List<double>.from(
+                enrollment['face_embedding'] as List,
+              );
               await LocalDatabase.sauvegarderEmbedding(
                 employeeId: employee['id'],
                 enterpriseId: entrepriseSelectionnee!['id'],
@@ -1867,13 +2033,15 @@ class _PointageScreenState extends State<PointageScreen> {
   }
 
   Future<void> _sauvegarderEmployeLocal(
-      Map<String, dynamic> employee, {
-        required bool approved,
-      }) async {
+    Map<String, dynamic> employee, {
+    required bool approved,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('face_employee_id', employee['id']);
-    await prefs.setString('face_employee_name',
-        '${employee['first_name']} ${employee['last_name']}');
+    await prefs.setString(
+      'face_employee_name',
+      '${employee['first_name']} ${employee['last_name']}',
+    );
     await prefs.setBool('face_enrolled', true);
     await prefs.setBool('face_approved', approved);
 
@@ -1881,7 +2049,7 @@ class _PointageScreenState extends State<PointageScreen> {
       setState(() {
         _faceEmployeeId = employee['id'];
         _faceEmployeeName =
-        '${employee['first_name']} ${employee['last_name']}';
+            '${employee['first_name']} ${employee['last_name']}';
         _faceEnrolled = true;
         _faceApproved = approved;
       });
@@ -1891,47 +2059,53 @@ class _PointageScreenState extends State<PointageScreen> {
   void _afficherDialogEnAttente() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.hourglass_top, color: EnCheckColors.terreChaude),
-            SizedBox(width: 10),
-            Text('En attente de validation'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Votre enrôlement facial est en attente de validation.',
-              style: TextStyle(fontSize: 15, height: 1.5),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            if (_faceConfig['fallback_allowed'] == true) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Vous pouvez utiliser un autre mode en attendant.',
-                style: TextStyle(
-                    fontSize: 13, color: EnCheckColors.gris, height: 1.4),
+            title: const Row(
+              children: [
+                Icon(Icons.hourglass_top, color: EnCheckColors.terreChaude),
+                SizedBox(width: 10),
+                Text('En attente de validation'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Votre enrôlement facial est en attente de validation.',
+                  style: TextStyle(fontSize: 15, height: 1.5),
+                ),
+                if (_faceConfig['fallback_allowed'] == true) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Vous pouvez utiliser un autre mode en attendant.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: EnCheckColors.gris,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.terreChaude,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Compris'),
               ),
             ],
-          ],
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.terreChaude,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Compris'),
           ),
-        ],
-      ),
     );
   }
 
@@ -1945,9 +2119,7 @@ class _PointageScreenState extends State<PointageScreen> {
     final navigateurPointage = Navigator.of(this.context);
     Navigator.of(dialogueContext).pop();
     navigateurPointage.push(
-      MaterialPageRoute(
-        builder: (_) => HistoriqueScreen(employee: employee),
-      ),
+      MaterialPageRoute(builder: (_) => HistoriqueScreen(employee: employee)),
     );
   }
 
@@ -1958,183 +2130,218 @@ class _PointageScreenState extends State<PointageScreen> {
   void _afficherSuccesFacial(Map<String, dynamic> result) {
     // 🧭 Checklist : le premier pointage est fait.
     ChecklistService.marquerPremierPointage();
-    _memoriserEtatPointage(
-        result['check_type']?.toString() ?? 'in', false);
+    _memoriserEtatPointage(result['check_type']?.toString() ?? 'in', false);
     final estEntree = result['check_type'] == 'in';
     final emp = result['employee'] as Map<String, dynamic>?;
-    final nomAffiche = emp != null
-        ? '${emp['first_name']} ${emp['last_name']}'
-        : (_faceEmployeeName ?? '');
-    final prenomAnnonce = emp?['first_name']?.toString() ??
+    final nomAffiche =
+        emp != null
+            ? '${emp['first_name']} ${emp['last_name']}'
+            : (_faceEmployeeName ?? '');
+    final prenomAnnonce =
+        emp?['first_name']?.toString() ??
         (_faceEmployeeName ?? '').trim().split(RegExp(r'\s+')).first;
-    unawaited(AnnonceVocaleService.instance.annoncerSucces(
-      prenom: prenomAnnonce,
-      typePointage: estEntree ? 'in' : 'out',
-    ));
+    unawaited(
+      AnnonceVocaleService.instance.annoncerSucces(
+        prenom: prenomAnnonce,
+        typePointage: estEntree ? 'in' : 'out',
+      ),
+    );
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(estEntree ? Icons.login : Icons.logout,
-                color: EnCheckColors.succes, size: 30),
-            const SizedBox(width: 10),
-            Text(
-              estEntree ? 'Arrivée' : 'Départ',
-              style: const TextStyle(
-                  color: EnCheckColors.succes,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: 2),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.person,
-                  size: 60, color: EnCheckColors.terreChaude),
-              const SizedBox(height: 12),
-              Text(
-                nomAffiche,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
+            title: Row(
+              children: [
+                Icon(
+                  estEntree ? Icons.login : Icons.logout,
+                  color: EnCheckColors.succes,
+                  size: 30,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Pointage enregistré à $heureActuelle',
-                style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyMedium?.color),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: EnCheckColors.succes.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                const SizedBox(width: 10),
+                Text(
+                  estEntree ? 'Arrivée' : 'Départ',
+                  style: const TextStyle(
+                    color: EnCheckColors.succes,
+                    fontWeight: FontWeight.w300,
+                    letterSpacing: 2,
+                  ),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.check_circle,
-                        color: EnCheckColors.succes, size: 18),
-                    SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Reconnu par reconnaissance faciale',
-                        style: TextStyle(
-                            color: EnCheckColors.succes,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.person,
+                    size: 60,
+                    color: EnCheckColors.terreChaude,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    nomAffiche,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pointage enregistré à $heureActuelle',
+                    style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: EnCheckColors.succes.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: EnCheckColors.succes,
+                          size: 18,
+                        ),
+                        SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Reconnu par reconnaissance faciale',
+                            style: TextStyle(
+                              color: EnCheckColors.succes,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (result['is_within_zone'] != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: (result['is_within_zone'] == true
+                                ? EnCheckColors.succes
+                                : EnCheckColors.erreur)
+                            .withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color:
+                              result['is_within_zone'] == true
+                                  ? EnCheckColors.succes
+                                  : EnCheckColors.erreur,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            result['is_within_zone'] == true
+                                ? Icons.location_on
+                                : Icons.location_off,
+                            color:
+                                result['is_within_zone'] == true
+                                    ? EnCheckColors.succes
+                                    : EnCheckColors.erreur,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            result['is_within_zone'] == true
+                                ? 'Dans la zone autorisée'
+                                : 'Hors zone',
+                            style: TextStyle(
+                              color:
+                                  result['is_within_zone'] == true
+                                      ? EnCheckColors.succes
+                                      : EnCheckColors.erreur,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
+                  if (result['offline'] == true) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: EnCheckColors.terreChaude.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.wifi_off,
+                            color: EnCheckColors.terreChaude,
+                            size: 16,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Sauvegardé hors-ligne. Sera synchronisé.',
+                              style: TextStyle(
+                                color: EnCheckColors.terreChaude,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (result['is_within_zone'] != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: (result['is_within_zone'] == true
-                        ? EnCheckColors.succes
-                        : EnCheckColors.erreur)
-                        .withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: result['is_within_zone'] == true
-                          ? EnCheckColors.succes
-                          : EnCheckColors.erreur,
+            ),
+            actions: [
+              BoutonPersonneSuivante(
+                actif: _personneSuivanteActive,
+                onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
+              ),
+              if (_dernierEmployePointe != null)
+                TextButton(
+                  onPressed:
+                      () => _ouvrirHistoriqueDepuisModale(
+                        ctx,
+                        _dernierEmployePointe!,
+                      ),
+                  child: Text(
+                    'HISTORIQUE',
+                    style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                      letterSpacing: 2,
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        result['is_within_zone'] == true
-                            ? Icons.location_on
-                            : Icons.location_off,
-                        color: result['is_within_zone'] == true
-                            ? EnCheckColors.succes
-                            : EnCheckColors.erreur,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        result['is_within_zone'] == true
-                            ? 'Dans la zone autorisée'
-                            : 'Hors zone',
-                        style: TextStyle(
-                          color: result['is_within_zone'] == true
-                              ? EnCheckColors.succes
-                              : EnCheckColors.erreur,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                ),
+              TextButton(
+                onPressed: () => _revenirAuPointageApresSucces(ctx),
+                child: const Text(
+                  'FERMER',
+                  style: TextStyle(
+                    color: EnCheckColors.terreChaude,
+                    letterSpacing: 2,
                   ),
                 ),
-              ],
-              if (result['offline'] == true) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: EnCheckColors.terreChaude.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.wifi_off,
-                          color: EnCheckColors.terreChaude, size: 16),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Sauvegardé hors-ligne. Sera synchronisé.',
-                          style: TextStyle(
-                              color: EnCheckColors.terreChaude, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
-        ),
-        actions: [
-          BoutonPersonneSuivante(
-            actif: _personneSuivanteActive,
-            onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
-          ),
-          if (_dernierEmployePointe != null)
-            TextButton(
-              onPressed: () => _ouvrirHistoriqueDepuisModale(
-                ctx,
-                _dernierEmployePointe!,
-              ),
-              child: Text('HISTORIQUE',
-                  style: TextStyle(
-                      color: Theme.of(context).textTheme.bodyLarge?.color,
-                      letterSpacing: 2)),
-            ),
-          TextButton(
-            onPressed: () => _revenirAuPointageApresSucces(ctx),
-            child: const Text('FERMER',
-                style: TextStyle(
-                    color: EnCheckColors.terreChaude, letterSpacing: 2)),
-          ),
-        ],
-      ),
     );
   }
 
@@ -2151,94 +2358,108 @@ class _PointageScreenState extends State<PointageScreen> {
   ///
   /// Renvoie `null` si l'employé renonce : dans ce cas RIEN n'est enregistré.
   Future<String?> _demanderTypePointage(
-      String typePropose, String? anomalie, double? seuilPresenceHeures) async {
+    String typePropose,
+    String? anomalie,
+    double? seuilPresenceHeures,
+  ) async {
     final estEntree = typePropose == 'in';
     // Affichage du seuil : « 12 » plutôt que « 12.0 », « 12,5 » en français.
-    final String? seuilTexte = seuilPresenceHeures == null
-        ? null
-        : (seuilPresenceHeures == seuilPresenceHeures.roundToDouble()
-            ? seuilPresenceHeures.toInt().toString()
-            : seuilPresenceHeures.toString().replaceFirst('.', ','));
+    final String? seuilTexte =
+        seuilPresenceHeures == null
+            ? null
+            : (seuilPresenceHeures == seuilPresenceHeures.roundToDouble()
+                ? seuilPresenceHeures.toInt().toString()
+                : seuilPresenceHeures.toString().replaceFirst('.', ','));
 
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.help_outline, color: EnCheckColors.terreChaude),
-            SizedBox(width: 10),
-            Text('Vous arrivez ou\nvous partez ?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w300)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "L'application n'arrive pas à le déterminer avec certitude.",
-              style: TextStyle(color: EnCheckColors.gris, fontSize: 13),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            if (anomalie == 'sortie_oubliee') ...[
-              const SizedBox(height: 12),
-              // Le seuil vient de la base (réglage « oubli_sortie_heures ») :
-              // aucun chiffre en dur dans l'interface (fiche 2/3, cohérence).
-              Text(
-                seuilTexte == null
-                    ? "Votre dernière entrée est très ancienne : une "
-                        "sortie a probablement été oubliée."
-                    : "Votre dernière entrée remonte à plus de "
-                        "$seuilTexte heures : une sortie a probablement "
-                        "été oubliée.",
-                style: const TextStyle(
-                    color: EnCheckColors.terreChaude,
+            title: const Row(
+              children: [
+                Icon(Icons.help_outline, color: EnCheckColors.terreChaude),
+                SizedBox(width: 10),
+                Text(
+                  'Vous arrivez ou\nvous partez ?',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w300),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "L'application n'arrive pas à le déterminer avec certitude.",
+                  style: TextStyle(color: EnCheckColors.gris, fontSize: 13),
+                ),
+                if (anomalie == 'sortie_oubliee') ...[
+                  const SizedBox(height: 12),
+                  // Le seuil vient de la base (réglage « oubli_sortie_heures ») :
+                  // aucun chiffre en dur dans l'interface (fiche 2/3, cohérence).
+                  Text(
+                    seuilTexte == null
+                        ? "Votre dernière entrée est très ancienne : une "
+                            "sortie a probablement été oubliée."
+                        : "Votre dernière entrée remonte à plus de "
+                            "$seuilTexte heures : une sortie a probablement "
+                            "été oubliée.",
+                    style: const TextStyle(
+                      color: EnCheckColors.terreChaude,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  estEntree
+                      ? "Ce pointage sera une ARRIVÉE."
+                      : "Ce pointage sera un DÉPART.",
+                  style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.bold),
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'ANNULER',
+                  style: TextStyle(color: EnCheckColors.gris),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.terreChaude,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, 'out'),
+                child: const Text('JE PARS'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.succes,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, 'in'),
+                child: const Text("J'ARRIVE"),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(
-              estEntree
-                  ? "Ce pointage sera une ARRIVÉE."
-                  : "Ce pointage sera un DÉPART.",
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).textTheme.bodyLarge?.color,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('ANNULER',
-                style: TextStyle(color: EnCheckColors.gris)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.terreChaude,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx, 'out'),
-            child: const Text('JE PARS'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.succes,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.pop(ctx, 'in'),
-            child: const Text("J'ARRIVE"),
-          ),
-        ],
-      ),
     );
   }
 
@@ -2249,47 +2470,54 @@ class _PointageScreenState extends State<PointageScreen> {
   /// enregistrée dans `attendance_corrections` et lève le drapeau
   /// `modifie_par_employe` : l'administrateur la voit dans la page Pointages.
   Future<void> _demanderCorrectionType(
-      String attendanceId,
-      Map<String, dynamic> employee,
-      String typeActuel,
-      ) async {
+    String attendanceId,
+    Map<String, dynamic> employee,
+    String typeActuel,
+  ) async {
     final nouveauType = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Corriger le type',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w300)),
-        content: Text(
-          "Enregistré en ${typeActuel == 'in' ? 'ARRIVÉE' : 'DÉPART'}. "
-          "Que fallait-il enregistrer ?\n\n"
-          "Votre administrateur sera prévenu de la modification.",
-          style: TextStyle(color: EnCheckColors.gris, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('ANNULER',
-                style: TextStyle(color: EnCheckColors.gris)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.terreChaude,
-              foregroundColor: Colors.white,
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            onPressed: () => Navigator.pop(ctx, 'out'),
-            child: const Text('DÉPART'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.succes,
-              foregroundColor: Colors.white,
+            title: const Text(
+              'Corriger le type',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w300),
             ),
-            onPressed: () => Navigator.pop(ctx, 'in'),
-            child: const Text('ARRIVÉE'),
+            content: Text(
+              "Enregistré en ${typeActuel == 'in' ? 'ARRIVÉE' : 'DÉPART'}. "
+              "Que fallait-il enregistrer ?\n\n"
+              "Votre administrateur sera prévenu de la modification.",
+              style: TextStyle(color: EnCheckColors.gris, fontSize: 13),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'ANNULER',
+                  style: TextStyle(color: EnCheckColors.gris),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.terreChaude,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(ctx, 'out'),
+                child: const Text('DÉPART'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.succes,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(ctx, 'in'),
+                child: const Text('ARRIVÉE'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
 
     if (nouveauType == null || nouveauType == typeActuel) return;
@@ -2305,35 +2533,46 @@ class _PointageScreenState extends State<PointageScreen> {
     final ok = resultat?['ok'] == true;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(ok ? Icons.check_circle : Icons.error_outline,
-                color: ok ? EnCheckColors.succes : EnCheckColors.erreur),
-            const SizedBox(width: 10),
-            Text(ok ? 'Corrigé' : 'Impossible',
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w300)),
-          ],
-        ),
-        content: Text(
-          ok
-              ? "Enregistré en ${nouveauType == 'in' ? 'ARRIVÉE' : 'DÉPART'}."
-              : (resultat?['message'] as String?) ??
-                  "La correction n'a pas pu être appliquée. Passez par un "
-                      "administrateur.",
-          style: TextStyle(color: EnCheckColors.gris, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK',
-                style: TextStyle(color: EnCheckColors.terreChaude)),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  ok ? Icons.check_circle : Icons.error_outline,
+                  color: ok ? EnCheckColors.succes : EnCheckColors.erreur,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  ok ? 'Corrigé' : 'Impossible',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w300,
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              ok
+                  ? "Enregistré en ${nouveauType == 'in' ? 'ARRIVÉE' : 'DÉPART'}."
+                  : (resultat?['message'] as String?) ??
+                      "La correction n'a pas pu être appliquée. Passez par un "
+                          "administrateur.",
+              style: TextStyle(color: EnCheckColors.gris, fontSize: 14),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text(
+                  'OK',
+                  style: TextStyle(color: EnCheckColors.terreChaude),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -2380,7 +2619,9 @@ class _PointageScreenState extends State<PointageScreen> {
           // (en mode borne, le jeton peut décrire quelqu'un d'autre : on
           // n'écrase alors rien et la fiche du scan reste la référence).
           final empId = result['employee_id'] as String?;
-          if (ConnectivityService.isOnline && empId != null && empId.isNotEmpty) {
+          if (ConnectivityService.isOnline &&
+              empId != null &&
+              empId.isNotEmpty) {
             final rafraichi = await SupabaseService.rafraichirProfilDeSession(
               employeeIdAttendu: empId,
             );
@@ -2420,16 +2661,17 @@ class _PointageScreenState extends State<PointageScreen> {
             _verificationZone = null;
           });
         },
-        onFallback: _faceConfig['fallback_allowed'] == true &&
-            _faceConfig['pointage_mode'] != 'face_exclusive'
-            ? () {
-          setState(() {
-            _showFacePointage = false;
-            _employeeEnAttente = null;
-            _modeSelectionne = 'pin';
-          });
-        }
-            : null,
+        onFallback:
+            _faceConfig['fallback_allowed'] == true &&
+                    _faceConfig['pointage_mode'] != 'face_exclusive'
+                ? () {
+                  setState(() {
+                    _showFacePointage = false;
+                    _employeeEnAttente = null;
+                    _modeSelectionne = 'pin';
+                  });
+                }
+                : null,
       );
     }
 
@@ -2439,7 +2681,7 @@ class _PointageScreenState extends State<PointageScreen> {
         employee: _employeeEnAttente!,
         enterpriseId: entrepriseSelectionnee!['id'],
         adminApprovalRequired:
-        _faceConfig['admin_approval_required'] as bool? ?? true,
+            _faceConfig['admin_approval_required'] as bool? ?? true,
         onEnrollmentComplete: () async {
           if (_kioskMode) {
             _onEnrolementKioskComplete();
@@ -2447,7 +2689,7 @@ class _PointageScreenState extends State<PointageScreen> {
             await _sauvegarderEmployeLocal(
               _employeeEnAttente!,
               approved:
-              !(_faceConfig['admin_approval_required'] as bool? ?? true),
+                  !(_faceConfig['admin_approval_required'] as bool? ?? true),
             );
             setState(() {
               _showFaceEnrollment = false;
@@ -2463,11 +2705,12 @@ class _PointageScreenState extends State<PointageScreen> {
             _modeSelectionne = null;
           });
         },
-        onReturnHome: _kioskMode
-            ? () {
-                _retourAccueilDepuisEnrolementKiosk();
-              }
-            : null,
+        onReturnHome:
+            _kioskMode
+                ? () {
+                  _retourAccueilDepuisEnrolementKiosk();
+                }
+                : null,
       );
     }
 
@@ -2479,9 +2722,7 @@ class _PointageScreenState extends State<PointageScreen> {
       );
       return Scaffold(
         backgroundColor: palette.fond,
-        body: Center(
-          child: CircularProgressIndicator(color: palette.primaire),
-        ),
+        body: Center(child: CircularProgressIndicator(color: palette.primaire)),
       );
     }
 
@@ -2512,11 +2753,12 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_showScanner) {
       return QRScannerWidget(
         onScanned: _onQRScanned,
-        onClose: () => setState(() {
-          _showScanner = false;
-          _modeSelectionne = null;
-          if (_intention == 'pause') _intention = 'pointage';
-        }),
+        onClose:
+            () => setState(() {
+              _showScanner = false;
+              _modeSelectionne = null;
+              if (_intention == 'pause') _intention = 'pointage';
+            }),
         onPinFallback: _intention == 'pause' ? null : _ouvrirPinDepuisQR,
       );
     }
@@ -2525,11 +2767,12 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_showPhotoScanner) {
       return QRPhotoScannerWidget(
         onCompleted: _onQRPhotoCompleted,
-        onClose: () => setState(() {
-          _showPhotoScanner = false;
-          _modeSelectionne = null;
-          if (_intention == 'pause') _intention = 'pointage';
-        }),
+        onClose:
+            () => setState(() {
+              _showPhotoScanner = false;
+              _modeSelectionne = null;
+              if (_intention == 'pause') _intention = 'pointage';
+            }),
         onPinFallback: _intention == 'pause' ? null : _ouvrirPinDepuisQR,
       );
     }
@@ -2553,7 +2796,7 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_showWebCamera && _pendingEmployeeWebCamera != null && kIsWeb) {
       return WebCameraWidget(
         employeeName:
-        '${_pendingEmployeeWebCamera!['first_name']} ${_pendingEmployeeWebCamera!['last_name']}',
+            '${_pendingEmployeeWebCamera!['first_name']} ${_pendingEmployeeWebCamera!['last_name']}',
         raison: _webCameraRaison,
         onPhotoTaken: (photoBytes) async {
           final employee = _pendingEmployeeWebCamera!;
@@ -2576,12 +2819,7 @@ class _PointageScreenState extends State<PointageScreen> {
               break;
           }
 
-          await _traiterPointage(
-            employee,
-            method,
-            estHorsLigne,
-            photoBytes,
-          );
+          await _traiterPointage(employee, method, estHorsLigne, photoBytes);
 
           setState(() {
             numeroMatricule = '';
@@ -2615,9 +2853,9 @@ class _PointageScreenState extends State<PointageScreen> {
         final borneVisible = _moduleRecoFacialeActif || _kioskMode;
         final afficherActionEnrolement =
             ModePointagePolicy.afficherActionEnrolement(
-          borneActive: _kioskMode,
-          modeChoisi: _modeAccueilChoisi,
-        );
+              borneActive: _kioskMode,
+              modeChoisi: _modeAccueilChoisi,
+            );
 
         return Scaffold(
           backgroundColor: palette.fond,
@@ -2628,68 +2866,78 @@ class _PointageScreenState extends State<PointageScreen> {
             child: SafeArea(
               top: true,
               bottom: false,
-              child: chargementEntreprises
-                  ? Center(
-                      child: CircularProgressIndicator(color: palette.primaire),
-                    )
-                  : SansEtirement(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          AccueilMaquette(
-                            entete: _buildScenePointage(themeService, palette),
-                            salutation: _buildSalutation(palette),
-                            cartesAction: _buildCartesAction(palette),
-                            aujourdhui: _buildBarreAujourdhui(palette),
-                            // Le bandeau d'état de la borne a été remplacé par
-                            // l'icône de notification de la borne (voir plus bas) :
-                            // même information, un seul point d'entrée.
-                            alerteBorne: null,
-                            actionBorne: afficherActionEnrolement
-                                ? _buildBoutonEnrolerNouvelEmploye()
-                                : null,
-                            navigation: _buildBarreNavigation(palette),
-                          ),
-                          if (_annoncesAccueil.isNotEmpty)
-                            Positioned(
-                              top: 20,
-                              right: 16,
-                              child: BoutonAnnoncesAccueil(
-                                nombre: _annoncesAccueil.length,
-                                palette: palette,
-                                onPressed: () => _ouvrirAnnonces(palette),
+              child:
+                  chargementEntreprises
+                      ? Center(
+                        child: CircularProgressIndicator(
+                          color: palette.primaire,
+                        ),
+                      )
+                      : SansEtirement(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AccueilMaquette(
+                              entete: _buildScenePointage(
+                                themeService,
+                                palette,
                               ),
+                              salutation: _buildSalutation(palette),
+                              cartesAction: _buildCartesAction(palette),
+                              aujourdhui: _buildBarreAujourdhui(palette),
+                              // Le bandeau d'état de la borne a été remplacé par
+                              // l'icône de notification de la borne (voir plus bas) :
+                              // même information, un seul point d'entrée.
+                              alerteBorne: null,
+                              actionBorne:
+                                  afficherActionEnrolement
+                                      ? _buildBoutonEnrolerNouvelEmploye()
+                                      : null,
+                              navigation: _buildBarreNavigation(palette),
                             ),
-                          if (borneVisible)
-                            Positioned(
-                              top: 76,
-                              right: 16,
-                              child: BoutonBorneAccueil(
-                                // L'alerte de bail passe avant l'état de la
-                                // borne : une expiration proche doit se voir.
-                                etat: _bailAlerte == 'expire'
-                                    ? 'bailExpire'
-                                    : _bailAlerte == 'expirant'
-                                        ? 'bailBientot'
-                                        : (_bornePrete ? 'ok' : _etatBorne),
-                                message: _bailAlerte == 'expire'
-                                    ? _messageEtatBorne('bailExpire')
-                                    : _bailAlerte == 'expirant'
-                                        ? _messageEtatBorne('bailBientot')
-                                        : _messageEtatBorne(
-                                            _bornePrete ? 'ok' : _etatBorne),
-                                palette: palette,
-                                onPressed: () => _afficherDialogBorne(),
+                            if (_annoncesAccueil.isNotEmpty)
+                              Positioned(
+                                top: 20,
+                                right: 16,
+                                child: BoutonAnnoncesAccueil(
+                                  nombre: _annoncesAccueil.length,
+                                  palette: palette,
+                                  onPressed: () => _ouvrirAnnonces(palette),
+                                ),
                               ),
+                            if (borneVisible)
+                              Positioned(
+                                top: 76,
+                                right: 16,
+                                child: BoutonBorneAccueil(
+                                  // L'alerte de bail passe avant l'état de la
+                                  // borne : une expiration proche doit se voir.
+                                  etat:
+                                      _bailAlerte == 'expire'
+                                          ? 'bailExpire'
+                                          : _bailAlerte == 'expirant'
+                                          ? 'bailBientot'
+                                          : (_bornePrete ? 'ok' : _etatBorne),
+                                  message:
+                                      _bailAlerte == 'expire'
+                                          ? _messageEtatBorne('bailExpire')
+                                          : _bailAlerte == 'expirant'
+                                          ? _messageEtatBorne('bailBientot')
+                                          : _messageEtatBorne(
+                                            _bornePrete ? 'ok' : _etatBorne,
+                                          ),
+                                  palette: palette,
+                                  onPressed: () => _afficherDialogBorne(),
+                                ),
+                              ),
+                            Positioned(
+                              top: 27,
+                              right: 72,
+                              child: _boutonLune(themeService),
                             ),
-                          Positioned(
-                            top: 27,
-                            right: 72,
-                            child: _boutonLune(themeService),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
             ),
           ),
         );
@@ -2700,8 +2948,9 @@ class _PointageScreenState extends State<PointageScreen> {
   /// ⭐ PTG-01.6 : mémorise l'ÉVÉNEMENT réellement enregistré (heure, type,
   /// en attente d'envoi si hors-ligne) — jamais un nom sur la borne partagée.
   void _memoriserEtatPointage(String type, bool enAttente) {
-    final jour = HeurePointage.jourDePointage(
-        {'check_time': DateTime.now().toIso8601String()});
+    final jour = HeurePointage.jourDePointage({
+      'check_time': DateTime.now().toIso8601String(),
+    });
     if (!mounted) return;
     setState(() {
       _dernierPointageHeure = heureActuelle;
@@ -2718,13 +2967,15 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_pausesOuvertes.isNotEmpty) {
       final p = _pausesOuvertes.first;
       final nom = (p['nom'] ?? 'Employe').toString();
-      final depuis = p['debut'] == null
-          ? ''
-          : PauseService.heureCourteDe(p['debut'] as String);
+      final depuis =
+          p['debut'] == null
+              ? ''
+              : PauseService.heureCourteDe(p['debut'] as String);
       return '$nom - en pause depuis $depuis';
     }
-    final jourNow = HeurePointage.jourDePointage(
-        {'check_time': DateTime.now().toIso8601String()});
+    final jourNow = HeurePointage.jourDePointage({
+      'check_time': DateTime.now().toIso8601String(),
+    });
     if (_dernierPointageHeure != null && _dernierPointageJour == jourNow) {
       if (_dernierPointageEnAttente) return 'Pointage en attente d\'envoi';
       final mot = _dernierPointageType == 'in' ? 'Arrivée' : 'Départ';
@@ -2786,8 +3037,11 @@ class _PointageScreenState extends State<PointageScreen> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.circle,
-                            size: 9, color: _couleurStatutJour()),
+                        Icon(
+                          Icons.circle,
+                          size: 9,
+                          color: _couleurStatutJour(),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: FittedBox(
@@ -2825,8 +3079,11 @@ class _PointageScreenState extends State<PointageScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.chevron_right,
-                            size: 17, color: palette.lien),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 17,
+                          color: palette.lien,
+                        ),
                       ],
                     ),
                   ],
@@ -2842,7 +3099,6 @@ class _PointageScreenState extends State<PointageScreen> {
               ),
             ],
           ),
-
         ),
       ),
     );
@@ -2877,26 +3133,29 @@ class _PointageScreenState extends State<PointageScreen> {
           res['erreur'] == 'session' ? 'session_expiree' : 'indisponible';
       return sortie;
     }
-    final rows = (res['pauses'] as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    rows.sort((a, b) => (a['debut']?.toString() ?? '')
-        .compareTo(b['debut']?.toString() ?? ''));
+    final rows =
+        (res['pauses'] as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+    rows.sort(
+      (a, b) => (a['debut']?.toString() ?? '').compareTo(
+        b['debut']?.toString() ?? '',
+      ),
+    );
     final jourNow = _jourCourant();
     // ⭐ Règle partagée « mes pauses » (adoptée côté web le 23/11) : une
     //    pause ÉCARTÉE par l'administration n'existe plus pour l'employé —
     //    elle n'apparaît dans aucune de ses listes. Aligné des deux côtés.
-    final visibles =
-        rows.where((r) => r['statut'] != 'ecartee').toList();
-    sortie['pauses'] =
-        visibles.where((r) => _jourDe(r) == jourNow).toList();
+    final visibles = rows.where((r) => r['statut'] != 'ecartee').toList();
+    sortie['pauses'] = visibles.where((r) => _jourDe(r) == jourNow).toList();
     sortie['a_verifier'] = _lignesAVerifier(visibles, jourNow);
     sortie['etat'] = visibles.isEmpty ? 'vide' : 'ok';
     return sortie;
   }
 
-  String _jourCourant() => HeurePointage.jourDePointage(
-      {'check_time': PauseService.instantDeConfiance().toIso8601String()});
+  String _jourCourant() => HeurePointage.jourDePointage({
+    'check_time': PauseService.instantDeConfiance().toIso8601String(),
+  });
 
   String? _jourDe(Map<String, dynamic> row) {
     final j = row['jour']?.toString();
@@ -2907,17 +3166,17 @@ class _PointageScreenState extends State<PointageScreen> {
   /// `PauseService.lignesAVerifier` (source unique), affichage NON
   /// BLOQUANT : l'app signale, elle ne répare rien.
   List<String> _lignesAVerifier(
-      List<Map<String, dynamic>> rows, String jourNow) {
+    List<Map<String, dynamic>> rows,
+    String jourNow,
+  ) {
     return PauseService.lignesAVerifier(rows, jourNow);
   }
 
   /// Les sections « MES PAUSES » et « À VÉRIFIER » de la feuille « Ma
   /// journée » — lecture seule (§7.1).
-  List<Widget> _construireMesPausesEtAVerifier(
-      Map<String, dynamic> mesPauses) {
+  List<Widget> _construireMesPausesEtAVerifier(Map<String, dynamic> mesPauses) {
     final etat = mesPauses['etat'] as String;
-    final pauses =
-        (mesPauses['pauses'] as List).cast<Map<String, dynamic>>();
+    final pauses = (mesPauses['pauses'] as List).cast<Map<String, dynamic>>();
     final aVerifier = (mesPauses['a_verifier'] as List).cast<String>();
     final themeService = Provider.of<ThemeService>(context, listen: false);
     final palette = AccueilPalette.pour(
@@ -2948,26 +3207,30 @@ class _PointageScreenState extends State<PointageScreen> {
       resume = '${pauses.length} pause$pluriel · $total';
 
       for (final r in pauses) {
-        final debut = r['debut'] == null
-            ? '—'
-            : PauseService.heureCourteDe(r['debut'].toString());
-        final ouverte = r['ouverte'] == true;
-        final fin = ouverte
-            ? '… en cours'
-            : (r['fin'] == null
+        final debut =
+            r['debut'] == null
                 ? '—'
-                : PauseService.heureCourteDe(r['fin'].toString()));
+                : PauseService.heureCourteDe(r['debut'].toString());
+        final ouverte = r['ouverte'] == true;
+        final fin =
+            ouverte
+                ? '… en cours'
+                : (r['fin'] == null
+                    ? '—'
+                    : PauseService.heureCourteDe(r['fin'].toString()));
         final duree = (r['duree_minutes'] as num?)?.toInt();
         final dureeTxt = duree == null ? '' : PauseService.dureeHM(duree);
-        lignesPauses.add(MesPausesLigne(
-          palette: palette,
-          debut: debut,
-          fin: fin,
-          enCours: ouverte,
-          dureeTxt: dureeTxt,
-          avecDate: false,
-          avecFilet: lignesPauses.isNotEmpty,
-        ));
+        lignesPauses.add(
+          MesPausesLigne(
+            palette: palette,
+            debut: debut,
+            fin: fin,
+            enCours: ouverte,
+            dureeTxt: dureeTxt,
+            avecDate: false,
+            avecFilet: lignesPauses.isNotEmpty,
+          ),
+        );
       }
     }
 
@@ -3012,15 +3275,16 @@ class _PointageScreenState extends State<PointageScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Ma journée',
-                        style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.color ??
-                                EnCheckColors.brunProfond)),
+                    child: Text(
+                      'Ma journée',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color:
+                            Theme.of(context).textTheme.titleLarge?.color ??
+                            EnCheckColors.brunProfond,
+                      ),
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(sheetContext),
@@ -3040,8 +3304,9 @@ class _PointageScreenState extends State<PointageScreen> {
                 'Votre journée personnelle se consulte dans l\'Historique, '
                 'après identification.',
                 style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).textTheme.bodyMedium?.color),
+                  fontSize: 12,
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
+                ),
               ),
             ],
           ),
@@ -3055,14 +3320,16 @@ class _PointageScreenState extends State<PointageScreen> {
 
   Widget _buildKioskEnrolementScreen() {
     final total = _kioskEmployeesNonEnroles.length;
-    final employee = _kioskEnrolementIndex < total
-        ? _kioskEmployeesNonEnroles[_kioskEnrolementIndex]
-        : null;
+    final employee =
+        _kioskEnrolementIndex < total
+            ? _kioskEmployeesNonEnroles[_kioskEnrolementIndex]
+            : null;
 
     return EcranEnrolementBorne(
-      nomEmploye: employee == null
-          ? ''
-          : '${employee['first_name']} ${employee['last_name']}'.trim(),
+      nomEmploye:
+          employee == null
+              ? ''
+              : '${employee['first_name']} ${employee['last_name']}'.trim(),
       matricule: employee?['matricule']?.toString() ?? '',
       index: _kioskEnrolementIndex,
       total: total,
@@ -3070,9 +3337,10 @@ class _PointageScreenState extends State<PointageScreen> {
         _retourAccueilDepuisEnrolementKiosk();
       },
       onCommencer: _lancerEnrolementKioskSuivant,
-      onPasser: _kioskEnrolementIndex > 0
-          ? () => setState(() => _kioskPhase = 'pointage')
-          : null,
+      onPasser:
+          _kioskEnrolementIndex > 0
+              ? () => setState(() => _kioskPhase = 'pointage')
+              : null,
     );
   }
 
@@ -3096,9 +3364,7 @@ class _PointageScreenState extends State<PointageScreen> {
 
     if (pointageMode == 'face_required') {
       return Column(
-        children: [
-          _buildBoutonFaceScan(onTap: _onBoutonFaceClique),
-        ],
+        children: [_buildBoutonFaceScan(onTap: _onBoutonFaceClique)],
       );
     }
 
@@ -3163,14 +3429,16 @@ class _PointageScreenState extends State<PointageScreen> {
         // CONTRAT ÉTAPE 3 : message honnête selon l'état du cache borne.
         if (!await BorneService.cacheValide()) {
           _afficherErreur(
-              'Personnel de la borne non disponible sur cette tablette.\n'
-              'Synchronisez la borne (bouton « 🖥 Borne ») — une autorisation '
-              'de borne est fournie par le superadmin.\n'
-              'En attendant : un employé peut s\'enrôler en s\'identifiant '
-              'avec son matricule et son PIN.');
+            'Personnel de la borne non disponible sur cette tablette.\n'
+            'Synchronisez la borne (bouton « 🖥 Borne ») — une autorisation '
+            'de borne est fournie par le superadmin.\n'
+            'En attendant : un employé peut s\'enrôler en s\'identifiant '
+            'avec son matricule et son PIN.',
+          );
         } else {
           _afficherErreur(
-              'Tous les employés actifs de cette borne sont déjà enrôlés.');
+            'Tous les employés actifs de cette borne sont déjà enrôlés.',
+          );
         }
         return;
       }
@@ -3199,18 +3467,18 @@ class _PointageScreenState extends State<PointageScreen> {
       height: 58,
       child: ElevatedButton.icon(
         key: const Key('bouton-enroler-nouvel-employe'),
-        onPressed:
-            _enrolementBorneEnCours ? null : _ouvrirFileEnrolementBorne,
-        icon: _enrolementBorneEnCours
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.person_add_alt_1_outlined),
+        onPressed: _enrolementBorneEnCours ? null : _ouvrirFileEnrolementBorne,
+        icon:
+            _enrolementBorneEnCours
+                ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+                : const Icon(Icons.person_add_alt_1_outlined),
         label: const Text(
           'Enrôler un nouvel employé',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -3278,26 +3546,35 @@ class _PointageScreenState extends State<PointageScreen> {
     final resultat = await BorneService.renouvelerBail();
     await _chargerEtatBail();
     if (resultat['ok'] == true) {
-      final expire = resultat['expire_le'] == null
-          ? null
-          : DateTime.tryParse(resultat['expire_le'].toString());
+      final expire =
+          resultat['expire_le'] == null
+              ? null
+              : DateTime.tryParse(resultat['expire_le'].toString());
       if (ctx.mounted) {
-        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-          content: Text(expire == null
-              ? 'Bail renouvelé.'
-              : 'Bail renouvelé jusqu\'à ${_heureCourte(expire)}.'),
-          backgroundColor: EnCheckColors.succes,
-        ));
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            content: Text(
+              expire == null
+                  ? 'Bail renouvelé.'
+                  : 'Bail renouvelé jusqu\'à ${_heureCourte(expire)}.',
+            ),
+            backgroundColor: EnCheckColors.succes,
+          ),
+        );
       }
       setDialogState(() {});
       return;
     }
     if (ctx.mounted) {
-      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-        content: Text(resultat['erreur'] ??
-            'Renouvellement impossible — réessayez ou contactez le superadmin.'),
-        backgroundColor: EnCheckColors.erreur,
-      ));
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        SnackBar(
+          content: Text(
+            resultat['erreur'] ??
+                'Renouvellement impossible — réessayez ou contactez le superadmin.',
+          ),
+          backgroundColor: EnCheckColors.erreur,
+        ),
+      );
     }
     // Renouvellement assisté : le formulaire de saisie (identifiant + secret
     // fournis par le superadmin) s'ouvre pour guider la suite.
@@ -3341,7 +3618,8 @@ class _PointageScreenState extends State<PointageScreen> {
     // Mesures de version : la version compilée, la version publiée et
     // l'éventuelle nouvelle publication (bundle servi différent de celui
     // que fait tourner cette tablette = cache PWA périmé).
-    final nouvelleVersion = await VersionBorneService.nouvelleVersionDisponible();
+    final nouvelleVersion =
+        await VersionBorneService.nouvelleVersionDisponible();
     final versionServie = await VersionBorneService.lireVersionServie();
     // État du bail, frais pour cette ouverture : l'alerte d'expiration et le
     // renouvellement assisté s'appuient dessus.
@@ -3353,314 +3631,348 @@ class _PointageScreenState extends State<PointageScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final sombre = Theme.of(ctx).brightness == Brightness.dark;
-          final etat = _etatBorneCourant;
-          Color couleurEtat;
-          Color couleurFond;
-          if (etat == 'ok') {
-            couleurEtat = sombre ? Colors.green.shade300 : Colors.green.shade700;
-            couleurFond = Colors.green.withOpacity(sombre ? 0.18 : 0.08);
-          } else if (etat == 'refusee') {
-            couleurEtat = sombre ? const Color(0xFFE57373) : EnCheckColors.erreur;
-            couleurFond = EnCheckColors.erreur.withOpacity(sombre ? 0.22 : 0.08);
-          } else if (etat == 'aActiver') {
-            couleurEtat = sombre ? Colors.indigo.shade200 : Colors.indigo.shade400;
-            couleurFond = Colors.indigo.withOpacity(sombre ? 0.25 : 0.08);
-          } else {
-            couleurEtat = EnCheckColors.terreChaude;
-            couleurFond = EnCheckColors.terreChaude.withOpacity(sombre ? 0.22 : 0.1);
-          }
-          return AlertDialog(
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            title: Row(
-              children: [
-                Icon(etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
-                    color: couleurEtat),
-                const SizedBox(width: 10),
-                Text(dejaPrete ? "Borne autorisée" : "Autoriser cette borne",
-                    style: const TextStyle(fontSize: 17)),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // La notification de la borne, en tête du dialogue : l'état
-                // est lu d'un coup d'œil avant d'agir (mêmes textes figés que
-                // l'ancien bandeau).
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: couleurFond,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: couleurEtat.withOpacity(0.4)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
-                          size: 18, color: couleurEtat),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _messageEtatBorne(etat),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
+      builder:
+          (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              final sombre = Theme.of(ctx).brightness == Brightness.dark;
+              final etat = _etatBorneCourant;
+              Color couleurEtat;
+              Color couleurFond;
+              if (etat == 'ok') {
+                couleurEtat =
+                    sombre ? Colors.green.shade300 : Colors.green.shade700;
+                couleurFond = Colors.green.withOpacity(sombre ? 0.18 : 0.08);
+              } else if (etat == 'refusee') {
+                couleurEtat =
+                    sombre ? const Color(0xFFE57373) : EnCheckColors.erreur;
+                couleurFond = EnCheckColors.erreur.withOpacity(
+                  sombre ? 0.22 : 0.08,
+                );
+              } else if (etat == 'aActiver') {
+                couleurEtat =
+                    sombre ? Colors.indigo.shade200 : Colors.indigo.shade400;
+                couleurFond = Colors.indigo.withOpacity(sombre ? 0.25 : 0.08);
+              } else {
+                couleurEtat = EnCheckColors.terreChaude;
+                couleurFond = EnCheckColors.terreChaude.withOpacity(
+                  sombre ? 0.22 : 0.1,
+                );
+              }
+              return AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                title: Row(
+                  children: [
+                    Icon(
+                      etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
+                      color: couleurEtat,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      dejaPrete ? "Borne autorisée" : "Autoriser cette borne",
+                      style: const TextStyle(fontSize: 17),
+                    ),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // La notification de la borne, en tête du dialogue : l'état
+                    // est lu d'un coup d'œil avant d'agir (mêmes textes figés que
+                    // l'ancien bandeau).
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: couleurFond,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: couleurEtat.withOpacity(0.4)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            etat == 'ok' ? Icons.laptop_mac : Icons.laptop,
+                            size: 18,
                             color: couleurEtat,
-                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // ⏳ Alerte d'expiration du bail : le renouvellement assisté
-                //    est proposé avant toute interruption.
-                if (_bailAlerte != null) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 10, horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: (_bailAlerte == 'expire'
-                              ? EnCheckColors.erreur
-                              : EnCheckColors.terreChaude)
-                          .withOpacity(sombre ? 0.22 : 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: (_bailAlerte == 'expire'
-                                ? EnCheckColors.erreur
-                                : EnCheckColors.terreChaude)
-                            .withOpacity(0.4),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _bailAlerte == 'expire'
-                              ? 'Le bail de cette borne est expiré. '
-                                  'Renouvelez-le pour rétablir la '
-                                  'synchronisation du personnel.'
-                              : 'Le bail de cette borne expire à '
-                                  '${_heureCourte(_bailExpireLe!)}. '
-                                  'Renouvelez-le pour éviter '
-                                  'l\'interruption.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            fontWeight: FontWeight.w600,
-                            color: _bailAlerte == 'expire'
-                                ? EnCheckColors.erreur
-                                : EnCheckColors.terreChaude,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton.icon(
-                          onPressed: () => _renouvelerBailAssiste(
-                            ctx,
-                            setDialogState,
-                            ouvrirFormulaire: () =>
-                                activationForcee = true,
-                          ),
-                          icon: const Icon(Icons.autorenew, size: 16),
-                          label: const Text('Renouveler maintenant'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: EnCheckColors.terreChaude,
-                            foregroundColor: EnCheckColors.blanc,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (dejaPrete && !activationForcee) ...[
-                  const Text(
-                    "Un bail de borne est actif sur cette tablette. "
-                    "Le personnel se synchronise depuis le serveur.",
-                    style: TextStyle(fontSize: 13, height: 1.5),
-                  ),
-                  const SizedBox(height: 10),
-                  // 👀 Supervision : l'état des bornes de l'entreprise, lu
-                  //    depuis le serveur (jamais de secret ni de jeton).
-                  OutlinedButton.icon(
-                    onPressed: () => afficherSupervisionBornes(ctx),
-                    icon: const Icon(Icons.router_outlined, size: 16),
-                    label: const Text('Supervision des bornes'),
-                  ),
-                ] else ...[
-                  const Text(
-                    "Saisissez l'identifiant de l'appareil et le secret "
-                    "communiqués par le superadmin (présenté une seule fois).",
-                    style: TextStyle(fontSize: 13, height: 1.5),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: deviceCtrl,
-                    decoration: const InputDecoration(
-                      labelText: "Identifiant de l'appareil",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: secretCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: "Secret de la borne (bs1_...)",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                // Version de l'application : visible dans la modale. Si une
-                // nouvelle publication est détectée, un rappel propose
-                // d'actualiser (le vidage du cache PWA est automatique).
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: (nouvelleVersion ? Colors.indigo : Colors.grey)
-                        .withOpacity(sombre ? 0.18 : 0.06),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: (nouvelleVersion ? Colors.indigo : Colors.grey)
-                          .withOpacity(0.35),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        versionServie['version'] != null
-                            ? 'Version publiée : ${versionServie['version']}'
-                                '${versionServie['maj'] != null ? ' — ${versionServie['maj']}' : ''}'
-                            : 'Version en cours : ${VersionBorneService.versionBuild}',
-                        style:
-                            const TextStyle(fontSize: 11.5, height: 1.35),
-                      ),
-                      if (nouvelleVersion) ...[
-                        const SizedBox(height: 8),
-                        InkWell(
-                          onTap: () =>
-                              VersionBorneService.actualiserApplication(),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.refresh,
-                                  size: 16, color: Colors.indigo),
-                              SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Nouvelle version disponible — touchez pour actualiser.',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.35,
-                                      color: Colors.indigo,
-                                      fontWeight: FontWeight.w700),
-                                ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _messageEtatBorne(etat),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.35,
+                                color: couleurEtat,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // ⏳ Alerte d'expiration du bail : le renouvellement assisté
+                    //    est proposé avant toute interruption.
+                    if (_bailAlerte != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (_bailAlerte == 'expire'
+                                  ? EnCheckColors.erreur
+                                  : EnCheckColors.terreChaude)
+                              .withOpacity(sombre ? 0.22 : 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: (_bailAlerte == 'expire'
+                                    ? EnCheckColors.erreur
+                                    : EnCheckColors.terreChaude)
+                                .withOpacity(0.4),
                           ),
                         ),
-                      ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _bailAlerte == 'expire'
+                                  ? 'Le bail de cette borne est expiré. '
+                                      'Renouvelez-le pour rétablir la '
+                                      'synchronisation du personnel.'
+                                  : 'Le bail de cette borne expire à '
+                                      '${_heureCourte(_bailExpireLe!)}. '
+                                      'Renouvelez-le pour éviter '
+                                      'l\'interruption.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.35,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    _bailAlerte == 'expire'
+                                        ? EnCheckColors.erreur
+                                        : EnCheckColors.terreChaude,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ElevatedButton.icon(
+                              onPressed:
+                                  () => _renouvelerBailAssiste(
+                                    ctx,
+                                    setDialogState,
+                                    ouvrirFormulaire:
+                                        () => activationForcee = true,
+                                  ),
+                              icon: const Icon(Icons.autorenew, size: 16),
+                              label: const Text('Renouveler maintenant'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: EnCheckColors.terreChaude,
+                                foregroundColor: EnCheckColors.blanc,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                     ],
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => afficherDiagnosticBorne(ctx),
-                child: const Text('Diagnostic'),
-              ),
-              if (dejaPrete && !activationForcee) ...[
-                TextButton(
-                  onPressed: () async {
-                    Navigator.of(ctx).pop();
-                    await BorneService.seDeconnecter();
-                    await _chargerEtatBail();
-                    if (mounted) {
-                      setState(() => _bornePrete = false);
-                      _afficherErreur(
-                          "Borne retirée de cette tablette. Le cache local a été purgé.");
-                    }
-                  },
-                  child: const Text("Retirer la borne"),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    Navigator.of(ctx).pop();
-                    await _chargerTousEmbeddingsEntreprise();
-                    await _detecterEmployesNonEnroles();
-                  },
-                  child: const Text("Synchroniser"),
-                ),
-              ] else ...[
-                TextButton(
-                  onPressed: () {
-                    // Renouvellement assisté : si un bail existe encore,
-                    // « Annuler » revient à la vue de gestion au lieu de
-                    // fermer la modale.
-                    if (dejaPrete) {
-                      setDialogState(() => activationForcee = false);
-                    } else {
-                      Navigator.of(ctx).pop();
-                    }
-                  },
-                  child: const Text("Annuler"),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    final resultat = await BorneService.authentifier(
-                      deviceId: deviceCtrl.text,
-                      secret: secretCtrl.text,
-                    );
-                    if (resultat['ok'] == true) {
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                      // 🖥️ La tablette devient une borne : bascule immédiate en
-                      //    mode kiosque, sans attendre un rechargement de config.
-                      if (mounted) {
-                        setState(() {
-                          _kioskMode = true;
-                          _bornePrete = true;
-                        });
-                      }
-                      await _chargerEtatBail();
-                      // La borne est activée : premier rapport d'état immédiat
-                      // (la supervision la voit tout de suite).
-                      RapportBorneService.envoyerMaintenant();
-                      await _chargerTousEmbeddingsEntreprise();
-                      await _detecterEmployesNonEnroles();
-                    } else {
-                      setDialogState(() {});
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(resultat['erreur'] ??
-                                "Borne refusée — identifiants invalides."),
-                            backgroundColor: Colors.red.shade700,
+                    if (dejaPrete && !activationForcee) ...[
+                      const Text(
+                        "Un bail de borne est actif sur cette tablette. "
+                        "Le personnel se synchronise depuis le serveur.",
+                        style: TextStyle(fontSize: 13, height: 1.5),
+                      ),
+                      const SizedBox(height: 10),
+                      // 👀 Supervision : l'état des bornes de l'entreprise, lu
+                      //    depuis le serveur (jamais de secret ni de jeton).
+                      OutlinedButton.icon(
+                        onPressed: () => afficherSupervisionBornes(ctx),
+                        icon: const Icon(Icons.router_outlined, size: 16),
+                        label: const Text('Supervision des bornes'),
+                      ),
+                    ] else ...[
+                      const Text(
+                        "Saisissez l'identifiant de l'appareil et le secret "
+                        "communiqués par le superadmin (présenté une seule fois).",
+                        style: TextStyle(fontSize: 13, height: 1.5),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: deviceCtrl,
+                        decoration: const InputDecoration(
+                          labelText: "Identifiant de l'appareil",
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: secretCtrl,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: "Secret de la borne (bs1_...)",
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    // Version de l'application : visible dans la modale. Si une
+                    // nouvelle publication est détectée, un rappel propose
+                    // d'actualiser (le vidage du cache PWA est automatique).
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (nouvelleVersion ? Colors.indigo : Colors.grey)
+                            .withOpacity(sombre ? 0.18 : 0.06),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: (nouvelleVersion ? Colors.indigo : Colors.grey)
+                              .withOpacity(0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            versionServie['version'] != null
+                                ? 'Version publiée : ${versionServie['version']}'
+                                    '${versionServie['maj'] != null ? ' — ${versionServie['maj']}' : ''}'
+                                : 'Version en cours : ${VersionBorneService.versionBuild}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              height: 1.35,
+                            ),
                           ),
-                        );
-                      }
-                    }
-                  },
-                  child: const Text("Activer la borne"),
+                          if (nouvelleVersion) ...[
+                            const SizedBox(height: 8),
+                            InkWell(
+                              onTap:
+                                  () =>
+                                      VersionBorneService.actualiserApplication(),
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.refresh,
+                                    size: 16,
+                                    color: Colors.indigo,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Nouvelle version disponible — touchez pour actualiser.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.35,
+                                        color: Colors.indigo,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ],
-          );
-        },
-      ),
+                actions: [
+                  TextButton(
+                    onPressed: () => afficherDiagnosticBorne(ctx),
+                    child: const Text('Diagnostic'),
+                  ),
+                  if (dejaPrete && !activationForcee) ...[
+                    TextButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await BorneService.seDeconnecter();
+                        await _chargerEtatBail();
+                        if (mounted) {
+                          setState(() => _bornePrete = false);
+                          _afficherErreur(
+                            "Borne retirée de cette tablette. Le cache local a été purgé.",
+                          );
+                        }
+                      },
+                      child: const Text("Retirer la borne"),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await _chargerTousEmbeddingsEntreprise();
+                        await _detecterEmployesNonEnroles();
+                      },
+                      child: const Text("Synchroniser"),
+                    ),
+                  ] else ...[
+                    TextButton(
+                      onPressed: () {
+                        // Renouvellement assisté : si un bail existe encore,
+                        // « Annuler » revient à la vue de gestion au lieu de
+                        // fermer la modale.
+                        if (dejaPrete) {
+                          setDialogState(() => activationForcee = false);
+                        } else {
+                          Navigator.of(ctx).pop();
+                        }
+                      },
+                      child: const Text("Annuler"),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final resultat = await BorneService.authentifier(
+                          deviceId: deviceCtrl.text,
+                          secret: secretCtrl.text,
+                        );
+                        if (resultat['ok'] == true) {
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          // 🖥️ La tablette devient une borne : bascule immédiate en
+                          //    mode kiosque, sans attendre un rechargement de config.
+                          if (mounted) {
+                            setState(() {
+                              _kioskMode = true;
+                              _bornePrete = true;
+                            });
+                          }
+                          await _chargerEtatBail();
+                          // La borne est activée : premier rapport d'état immédiat
+                          // (la supervision la voit tout de suite).
+                          RapportBorneService.envoyerMaintenant();
+                          await _chargerTousEmbeddingsEntreprise();
+                          await _detecterEmployesNonEnroles();
+                        } else {
+                          setDialogState(() {});
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  resultat['erreur'] ??
+                                      "Borne refusée — identifiants invalides.",
+                                ),
+                                backgroundColor: Colors.red.shade700,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      child: const Text("Activer la borne"),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
     );
     deviceCtrl.dispose();
     secretCtrl.dispose();
@@ -3675,9 +3987,10 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_kioskMode) {
       subtitle = 'Approchez-vous pour être reconnu';
     } else if (_faceEnrolled && _faceApproved) {
-      subtitle = _faceEmployeeName != null
-          ? 'Bonjour $_faceEmployeeName'
-          : 'Pointage par reconnaissance faciale';
+      subtitle =
+          _faceEmployeeName != null
+              ? 'Bonjour $_faceEmployeeName'
+              : 'Pointage par reconnaissance faciale';
     } else if (_faceEnrolled && !_faceApproved) {
       subtitle = 'Enrôlement en attente de validation';
     } else {
@@ -3697,7 +4010,9 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-              color: EnCheckColors.terreChaude.withOpacity(0.5), width: 1.5),
+            color: EnCheckColors.terreChaude.withOpacity(0.5),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
               color: EnCheckColors.terreChaude.withOpacity(0.2),
@@ -3715,8 +4030,9 @@ class _PointageScreenState extends State<PointageScreen> {
                 shape: BoxShape.circle,
                 color: EnCheckColors.terreChaude.withOpacity(0.08),
                 border: Border.all(
-                    color: EnCheckColors.terreChaude.withOpacity(0.3),
-                    width: 1.5),
+                  color: EnCheckColors.terreChaude.withOpacity(0.3),
+                  width: 1.5,
+                ),
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -3726,8 +4042,8 @@ class _PointageScreenState extends State<PointageScreen> {
                     _kioskMode
                         ? Icons.people
                         : (_faceEnrolled && _faceApproved
-                        ? Icons.person
-                        : Icons.person_add_outlined),
+                            ? Icons.person
+                            : Icons.person_add_outlined),
                     color: EnCheckColors.terreChaude,
                     size: 42,
                   ),
@@ -3738,18 +4054,20 @@ class _PointageScreenState extends State<PointageScreen> {
             const Text(
               'RECONNAISSANCE FACIALE',
               style: TextStyle(
-                  color: EnCheckColors.terreChaude,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2),
+                color: EnCheckColors.terreChaude,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: EnCheckColors.sableDore.withOpacity(0.7),
-                  fontSize: 12),
+                color: EnCheckColors.sableDore.withOpacity(0.7),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 16),
             Container(
@@ -3766,13 +4084,13 @@ class _PointageScreenState extends State<PointageScreen> {
             ),
             const SizedBox(height: 14),
             Container(
-              padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: EnCheckColors.terreChaude.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: EnCheckColors.terreChaude.withOpacity(0.25)),
+                  color: EnCheckColors.terreChaude.withOpacity(0.25),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -3781,10 +4099,10 @@ class _PointageScreenState extends State<PointageScreen> {
                     _kioskMode
                         ? Icons.people_outline
                         : (_faceEnrolled && _faceApproved
-                        ? Icons.shield_outlined
-                        : _faceEnrolled
-                        ? Icons.hourglass_top
-                        : Icons.info_outline),
+                            ? Icons.shield_outlined
+                            : _faceEnrolled
+                            ? Icons.hourglass_top
+                            : Icons.info_outline),
                     color: EnCheckColors.terreChaude,
                     size: 13,
                   ),
@@ -3793,14 +4111,15 @@ class _PointageScreenState extends State<PointageScreen> {
                     _kioskMode
                         ? 'Mode tablette — identification auto'
                         : (_faceEnrolled && _faceApproved
-                        ? 'Biométrie sécurisée'
-                        : _faceEnrolled
-                        ? 'En attente de validation'
-                        : 'Enrôlement requis'),
+                            ? 'Biométrie sécurisée'
+                            : _faceEnrolled
+                            ? 'En attente de validation'
+                            : 'Enrôlement requis'),
                     style: const TextStyle(
-                        color: EnCheckColors.terreChaude,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600),
+                      color: EnCheckColors.terreChaude,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -3816,8 +4135,7 @@ class _PointageScreenState extends State<PointageScreen> {
       Positioned(top: 10, left: 10, child: _buildCoin(topLeft: true)),
       Positioned(top: 10, right: 10, child: _buildCoin(topRight: true)),
       Positioned(bottom: 10, left: 10, child: _buildCoin(bottomLeft: true)),
-      Positioned(
-          bottom: 10, right: 10, child: _buildCoin(bottomRight: true)),
+      Positioned(bottom: 10, right: 10, child: _buildCoin(bottomRight: true)),
     ];
   }
 
@@ -3832,22 +4150,34 @@ class _PointageScreenState extends State<PointageScreen> {
       height: 10,
       decoration: BoxDecoration(
         border: Border(
-          top: (topLeft || topRight)
-              ? BorderSide(
-              color: EnCheckColors.orDoux.withOpacity(0.8), width: 2)
-              : BorderSide.none,
-          bottom: (bottomLeft || bottomRight)
-              ? BorderSide(
-              color: EnCheckColors.orDoux.withOpacity(0.8), width: 2)
-              : BorderSide.none,
-          left: (topLeft || bottomLeft)
-              ? BorderSide(
-              color: EnCheckColors.orDoux.withOpacity(0.8), width: 2)
-              : BorderSide.none,
-          right: (topRight || bottomRight)
-              ? BorderSide(
-              color: EnCheckColors.orDoux.withOpacity(0.8), width: 2)
-              : BorderSide.none,
+          top:
+              (topLeft || topRight)
+                  ? BorderSide(
+                    color: EnCheckColors.orDoux.withOpacity(0.8),
+                    width: 2,
+                  )
+                  : BorderSide.none,
+          bottom:
+              (bottomLeft || bottomRight)
+                  ? BorderSide(
+                    color: EnCheckColors.orDoux.withOpacity(0.8),
+                    width: 2,
+                  )
+                  : BorderSide.none,
+          left:
+              (topLeft || bottomLeft)
+                  ? BorderSide(
+                    color: EnCheckColors.orDoux.withOpacity(0.8),
+                    width: 2,
+                  )
+                  : BorderSide.none,
+          right:
+              (topRight || bottomRight)
+                  ? BorderSide(
+                    color: EnCheckColors.orDoux.withOpacity(0.8),
+                    width: 2,
+                  )
+                  : BorderSide.none,
         ),
       ),
     );
@@ -3867,13 +4197,13 @@ class _PointageScreenState extends State<PointageScreen> {
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          border:
-          Border.all(color: EnCheckColors.terreChaude.withOpacity(0.2)),
+          border: Border.all(color: EnCheckColors.terreChaude.withOpacity(0.2)),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.07),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
+              color: Colors.black.withOpacity(0.07),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
         child: Row(
@@ -3901,14 +4231,21 @@ class _PointageScreenState extends State<PointageScreen> {
                     ),
                   ),
                   if (subtitle != null)
-                    Text(subtitle,
-                        style: const TextStyle(
-                            color: EnCheckColors.gris, fontSize: 11)),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: EnCheckColors.gris,
+                        fontSize: 11,
+                      ),
+                    ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios,
-                color: EnCheckColors.terreChaude.withOpacity(0.5), size: 16),
+            Icon(
+              Icons.arrow_forward_ios,
+              color: EnCheckColors.terreChaude.withOpacity(0.5),
+              size: 16,
+            ),
           ],
         ),
       ),
@@ -3938,8 +4275,7 @@ class _PointageScreenState extends State<PointageScreen> {
         if (chargement)
           const Padding(
             padding: EdgeInsets.all(20),
-            child:
-            CircularProgressIndicator(color: EnCheckColors.terreChaude),
+            child: CircularProgressIndicator(color: EnCheckColors.terreChaude),
           )
         else
           _buildClavier(),
@@ -3959,9 +4295,10 @@ class _PointageScreenState extends State<PointageScreen> {
         Text(
           'Présentez votre badge',
           style: TextStyle(
-              color: Theme.of(context).textTheme.bodyLarge?.color,
-              fontSize: 22,
-              fontWeight: FontWeight.w600),
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 40),
         if (chargement)
@@ -3969,7 +4306,7 @@ class _PointageScreenState extends State<PointageScreen> {
         else
           _buildBoutonScanner(
             _modulePhotoActif ? 'SCANNER (avec photo)' : 'SCANNER MON BADGE',
-                () {
+            () {
               if (_modulePhotoActif) {
                 setState(() => _showPhotoScanner = true);
               } else {
@@ -3989,8 +4326,7 @@ class _PointageScreenState extends State<PointageScreen> {
         if (chargement)
           const Padding(
             padding: EdgeInsets.all(20),
-            child:
-            CircularProgressIndicator(color: EnCheckColors.terreChaude),
+            child: CircularProgressIndicator(color: EnCheckColors.terreChaude),
           )
         else
           _buildClavier(),
@@ -4008,8 +4344,7 @@ class _PointageScreenState extends State<PointageScreen> {
         if (chargement)
           const Padding(
             padding: EdgeInsets.all(20),
-            child:
-            CircularProgressIndicator(color: EnCheckColors.terreChaude),
+            child: CircularProgressIndicator(color: EnCheckColors.terreChaude),
           )
         else
           _buildClavier(),
@@ -4025,9 +4360,10 @@ class _PointageScreenState extends State<PointageScreen> {
         Text(
           'Présentez votre badge',
           style: TextStyle(
-              color: Theme.of(context).textTheme.bodyLarge?.color,
-              fontSize: 22,
-              fontWeight: FontWeight.w600),
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 40),
         if (chargement)
@@ -4050,9 +4386,10 @@ class _PointageScreenState extends State<PointageScreen> {
         Text(
           'Présentez votre badge',
           style: TextStyle(
-              color: Theme.of(context).textTheme.bodyLarge?.color,
-              fontSize: 22,
-              fontWeight: FontWeight.w600),
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 40),
         if (chargement)
@@ -4077,13 +4414,13 @@ class _PointageScreenState extends State<PointageScreen> {
       children: [
         if (_moduleGeofencingActif)
           Container(
-            padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: EnCheckColors.terreChaude.withOpacity(0.1),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                  color: EnCheckColors.terreChaude.withOpacity(0.35)),
+                color: EnCheckColors.terreChaude.withOpacity(0.35),
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -4091,37 +4428,39 @@ class _PointageScreenState extends State<PointageScreen> {
                 Icon(
                   _gpsVerifie
                       ? (_verificationZone?['is_within_zone'] == true
-                      ? Icons.location_on
-                      : _verificationZone?['is_within_zone'] == false
-                      ? Icons.location_off
-                      : Icons.my_location)
+                          ? Icons.location_on
+                          : _verificationZone?['is_within_zone'] == false
+                          ? Icons.location_off
+                          : Icons.my_location)
                       : Icons.gps_not_fixed,
-                  color: _gpsVerifie
-                      ? (_verificationZone?['is_within_zone'] == true
-                      ? EnCheckColors.succes
-                      : _verificationZone?['is_within_zone'] == false
-                      ? EnCheckColors.erreur
-                      : EnCheckColors.terreChaude)
-                      : EnCheckColors.terreChaude,
+                  color:
+                      _gpsVerifie
+                          ? (_verificationZone?['is_within_zone'] == true
+                              ? EnCheckColors.succes
+                              : _verificationZone?['is_within_zone'] == false
+                              ? EnCheckColors.erreur
+                              : EnCheckColors.terreChaude)
+                          : EnCheckColors.terreChaude,
                   size: 16,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   _gpsVerifie
                       ? (_verificationZone?['is_within_zone'] == true
-                      ? 'Dans la zone ✓'
-                      : _verificationZone?['is_within_zone'] == false
-                      ? 'Hors zone ⚠'
-                      : 'GPS vérifié')
+                          ? 'Dans la zone ✓'
+                          : _verificationZone?['is_within_zone'] == false
+                          ? 'Hors zone ⚠'
+                          : 'GPS vérifié')
                       : 'Géolocalisation active',
                   style: TextStyle(
-                    color: _gpsVerifie
-                        ? (_verificationZone?['is_within_zone'] == true
-                        ? EnCheckColors.succes
-                        : _verificationZone?['is_within_zone'] == false
-                        ? EnCheckColors.erreur
-                        : EnCheckColors.terreChaude)
-                        : EnCheckColors.terreChaude,
+                    color:
+                        _gpsVerifie
+                            ? (_verificationZone?['is_within_zone'] == true
+                                ? EnCheckColors.succes
+                                : _verificationZone?['is_within_zone'] == false
+                                ? EnCheckColors.erreur
+                                : EnCheckColors.terreChaude)
+                            : EnCheckColors.terreChaude,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -4131,26 +4470,28 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
         if (_kioskMode)
           Container(
-            padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.indigo.withOpacity(0.1),
               borderRadius: BorderRadius.circular(20),
-              border:
-              Border.all(color: Colors.indigo.withOpacity(0.35)),
+              border: Border.all(color: Colors.indigo.withOpacity(0.35)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.tablet_android,
-                    color: Colors.indigo.shade300, size: 16),
+                Icon(
+                  Icons.tablet_android,
+                  color: Colors.indigo.shade300,
+                  size: 16,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   'Mode tablette',
                   style: TextStyle(
-                      color: Colors.indigo.shade300,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600),
+                    color: Colors.indigo.shade300,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -4170,17 +4511,25 @@ class _PointageScreenState extends State<PointageScreen> {
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-                color: EnCheckColors.terreChaude.withOpacity(0.3)),
+              color: EnCheckColors.terreChaude.withOpacity(0.3),
+            ),
           ),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.arrow_back_ios,
-                  color: EnCheckColors.terreChaude, size: 14),
+              Icon(
+                Icons.arrow_back_ios,
+                color: EnCheckColors.terreChaude,
+                size: 14,
+              ),
               SizedBox(width: 4),
-              Text('Retour',
-                  style: TextStyle(
-                      color: EnCheckColors.terreChaude, fontSize: 13)),
+              Text(
+                'Retour',
+                style: TextStyle(
+                  color: EnCheckColors.terreChaude,
+                  fontSize: 13,
+                ),
+              ),
             ],
           ),
         ),
@@ -4194,19 +4543,21 @@ class _PointageScreenState extends State<PointageScreen> {
       decoration: BoxDecoration(
         color: EnCheckColors.terreChaude.withOpacity(0.1),
         borderRadius: BorderRadius.circular(20),
-        border:
-        Border.all(color: EnCheckColors.terreChaude.withOpacity(0.3)),
+        border: Border.all(color: EnCheckColors.terreChaude.withOpacity(0.3)),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.camera_alt, color: EnCheckColors.terreChaude, size: 18),
           SizedBox(width: 8),
-          Text('Photo de pointage activée',
-              style: TextStyle(
-                  color: EnCheckColors.terreChaude,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500)),
+          Text(
+            'Photo de pointage activée',
+            style: TextStyle(
+              color: EnCheckColors.terreChaude,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
@@ -4227,8 +4578,11 @@ class _PointageScreenState extends State<PointageScreen> {
           ),
         ],
       ),
-      child: const Icon(Icons.qr_code_2,
-          size: 100, color: EnCheckColors.terreChaude),
+      child: const Icon(
+        Icons.qr_code_2,
+        size: 100,
+        color: EnCheckColors.terreChaude,
+      ),
     );
   }
 
@@ -4240,27 +4594,35 @@ class _PointageScreenState extends State<PointageScreen> {
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-              colors: [EnCheckColors.terreChaude, EnCheckColors.orDoux]),
+            colors: [EnCheckColors.terreChaude, EnCheckColors.orDoux],
+          ),
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-                color: EnCheckColors.terreChaude.withOpacity(0.4),
-                blurRadius: 15,
-                offset: const Offset(0, 8)),
+              color: EnCheckColors.terreChaude.withOpacity(0.4),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.qr_code_scanner,
-                color: EnCheckColors.blanc, size: 32),
+            const Icon(
+              Icons.qr_code_scanner,
+              color: EnCheckColors.blanc,
+              size: 32,
+            ),
             const SizedBox(width: 15),
-            Text(text,
-                style: const TextStyle(
-                    color: EnCheckColors.blanc,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1)),
+            Text(
+              text,
+              style: const TextStyle(
+                color: EnCheckColors.blanc,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
+              ),
+            ),
           ],
         ),
       ),
@@ -4292,13 +4654,15 @@ class _PointageScreenState extends State<PointageScreen> {
         final largeurEcran = MediaQuery.sizeOf(context).width;
         final texte = MediaQuery.textScalerOf(context).scale(1.0);
         final dateTop = 16.0 + 29.8 * texte + 5.0;
-        final margeDroiteHeure = largeurEcran <= 620
-            ? math.max(largeur * 0.29, 110.0)
-            : largeur * 0.29;
+        final margeDroiteHeure =
+            largeurEcran <= 620
+                ? math.max(largeur * 0.29, 110.0)
+                : largeur * 0.29;
         final margeDroiteDate = largeurEcran <= 620 ? 110.0 : 70.0;
-        final voileHauteur = math
-            .min(hauteur - 40.0, math.max(146.0, 105.0 * texte + 45.0))
-            .toDouble();
+        final voileHauteur =
+            math
+                .min(hauteur - 40.0, math.max(146.0, 105.0 * texte + 45.0))
+                .toDouble();
         final entrepriseId = entrepriseSelectionnee?['id']?.toString() ?? '';
 
         return DecoratedBox(
@@ -4327,9 +4691,10 @@ class _PointageScreenState extends State<PointageScreen> {
                       RepaintBoundary(
                         child: CarrouselAnnoncesAccueil(
                           entrepriseId: entrepriseId,
-                          annonces: _annoncesModalOuverte
-                              ? const <AnnonceAccueil>[]
-                              : _annoncesAccueil,
+                          annonces:
+                              _annoncesModalOuverte
+                                  ? const <AnnonceAccueil>[]
+                                  : _annoncesAccueil,
                           fondParDefaut: palette.primaire,
                         ),
                       ),
@@ -4344,19 +4709,20 @@ class _PointageScreenState extends State<PointageScreen> {
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: themeService.isDarkMode
-                                    ? const [
-                                        Color(0xD1060808),
-                                        Color(0xC2060808),
-                                        Color(0x75060808),
-                                        Color(0x00060808),
-                                      ]
-                                    : const [
-                                        Color(0xC70A0E0E),
-                                        Color(0xB80A0E0E),
-                                        Color(0x6B0A0E0E),
-                                        Color(0x000A0E0E),
-                                      ],
+                                colors:
+                                    themeService.isDarkMode
+                                        ? const [
+                                          Color(0xD1060808),
+                                          Color(0xC2060808),
+                                          Color(0x75060808),
+                                          Color(0x00060808),
+                                        ]
+                                        : const [
+                                          Color(0xC70A0E0E),
+                                          Color(0xB80A0E0E),
+                                          Color(0x6B0A0E0E),
+                                          Color(0x000A0E0E),
+                                        ],
                                 stops: const [0.0, 0.45, 0.75, 1.0],
                               ),
                             ),
@@ -4425,10 +4791,7 @@ class _PointageScreenState extends State<PointageScreen> {
                               letterSpacing: 0.36,
                               color: Colors.white,
                               shadows: [
-                                Shadow(
-                                  color: Color(0x59000000),
-                                  blurRadius: 2,
-                                ),
+                                Shadow(color: Color(0x59000000), blurRadius: 2),
                               ],
                             ),
                           ),
@@ -4451,10 +4814,7 @@ class _PointageScreenState extends State<PointageScreen> {
                               letterSpacing: 0.5,
                               color: Color(0xEBFFFFFF),
                               shadows: [
-                                Shadow(
-                                  color: Color(0x59000000),
-                                  blurRadius: 2,
-                                ),
+                                Shadow(color: Color(0x59000000), blurRadius: 2),
                               ],
                             ),
                           ),
@@ -4518,6 +4878,7 @@ class _PointageScreenState extends State<PointageScreen> {
       ),
     );
   }
+
   Widget _rondScene({
     required IconData icon,
     required VoidCallback onTap,
@@ -4528,8 +4889,7 @@ class _PointageScreenState extends State<PointageScreen> {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color:
-              actif ? EnCheckColors.orDoux : Colors.white.withOpacity(0.85),
+          color: actif ? EnCheckColors.orDoux : Colors.white.withOpacity(0.85),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, size: 17, color: EnCheckColors.brunProfond),
@@ -4543,7 +4903,8 @@ class _PointageScreenState extends State<PointageScreen> {
   Widget _buildSalutation(AccueilPalette palette) {
     final nomEntreprise =
         entrepriseSelectionnee?['name']?.toString().trim() ?? '';
-    final nomVisible = nomEntreprise.isEmpty ? 'votre entreprise' : nomEntreprise;
+    final nomVisible =
+        nomEntreprise.isEmpty ? 'votre entreprise' : nomEntreprise;
     final logo = entrepriseSelectionnee?['logo_url']?.toString().trim() ?? '';
     final pays = entrepriseSelectionnee?['country_code']?.toString();
     final souhait = SouhaitsService.souhait(pays);
@@ -4602,7 +4963,6 @@ class _PointageScreenState extends State<PointageScreen> {
                               ),
                             ),
                           ),
-
                         ],
                       ),
                     ),
@@ -4698,6 +5058,7 @@ class _PointageScreenState extends State<PointageScreen> {
       ),
     );
   }
+
   /// ⭐ MAQUETTE FINALE 5/11 : les deux gestes, même importance visuelle.
   /// Les libellés affichés sont ceux de la maquette ; le type (arrivée/départ)
   /// reste décidé automatiquement après l'identification. QR actif = scan direct,
@@ -4746,9 +5107,10 @@ class _PointageScreenState extends State<PointageScreen> {
         child: LayoutBuilder(
           builder: (context, contraintes) {
             final texte = MediaQuery.textScalerOf(context).scale(1.0);
-            final facteur = ((contraintes.maxHeight - 48.0 * texte) / 83.0)
-                .clamp(0.82, 1.0)
-                .toDouble();
+            final facteur =
+                ((contraintes.maxHeight - 48.0 * texte) / 83.0)
+                    .clamp(0.82, 1.0)
+                    .toDouble();
             final diametre = 44.0 * facteur;
             return Container(
               decoration: BoxDecoration(
@@ -4756,9 +5118,10 @@ class _PointageScreenState extends State<PointageScreen> {
                 borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: depart
-                        ? const Color(0x29142828)
-                        : const Color(0x21282214),
+                    color:
+                        depart
+                            ? const Color(0x29142828)
+                            : const Color(0x21282214),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -4773,17 +5136,17 @@ class _PointageScreenState extends State<PointageScreen> {
                     height: diametre,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: depart
-                            ? palette.cerclePrimaire
-                            : palette.cercleDoux,
+                        color:
+                            depart
+                                ? palette.cerclePrimaire
+                                : palette.cercleDoux,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         Icons.login,
                         size: 24 * facteur,
-                        color: depart
-                            ? palette.iconePrimaire
-                            : palette.iconeDouce,
+                        color:
+                            depart ? palette.iconePrimaire : palette.iconeDouce,
                       ),
                     ),
                   ),
@@ -4811,15 +5174,21 @@ class _PointageScreenState extends State<PointageScreen> {
       ),
     );
   }
+
   /// La carte « Aujourd'hui » : qui est en pause, qui vient de pointer
   /// (contrat UX : le bandeau avec noms), et l'état de la synchronisation.
   Widget _buildCarteStatutJour() {
-    final couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
+    final couleurTexte =
+        Theme.of(context).textTheme.bodyLarge?.color ??
         EnCheckColors.brunProfond;
     final chips = <Widget>[];
     for (final pause in _pausesOuvertes) {
       chips.add(
-          _pastilleNom((pause['nom'] ?? 'Employe').toString(), EnCheckColors.alerte));
+        _pastilleNom(
+          (pause['nom'] ?? 'Employe').toString(),
+          EnCheckColors.alerte,
+        ),
+      );
     }
     // ⭐ PTG-01.6 : pas de nom de salarié pour un pointage (borne partagée) ;
     // seules les pauses conservent leur visibilité existante.
@@ -4833,20 +5202,24 @@ class _PointageScreenState extends State<PointageScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border:
-            Border.all(color: Theme.of(context).dividerColor.withOpacity(0.35)),
+        border: Border.all(
+          color: Theme.of(context).dividerColor.withOpacity(0.35),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Text("AUJOURD'HUI",
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.4,
-                      color: EnCheckColors.gris)),
+              const Text(
+                "AUJOURD'HUI",
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.4,
+                  color: EnCheckColors.gris,
+                ),
+              ),
               const Spacer(),
               _pillSync(),
             ],
@@ -4860,9 +5233,10 @@ class _PointageScreenState extends State<PointageScreen> {
                 child: Text(
                   statut,
                   style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: couleurTexte),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: couleurTexte,
+                  ),
                 ),
               ),
             ],
@@ -4876,8 +5250,7 @@ class _PointageScreenState extends State<PointageScreen> {
             if (pause['rappel'] == true) ...[
               const SizedBox(height: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: EnCheckColors.erreur.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(10),
@@ -4898,9 +5271,10 @@ class _PointageScreenState extends State<PointageScreen> {
               Text(
                 pause['texte_depassement'] as String,
                 style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: EnCheckColors.erreur),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: EnCheckColors.erreur,
+                ),
               ),
             ] else if (pause['prevue_minutes'] == null &&
                 ['sans_pause', 'repos'].contains(pause['prevue_etat'])) ...[
@@ -4927,17 +5301,21 @@ class _PointageScreenState extends State<PointageScreen> {
                 ),
               ),
             ] else if (pause['prevue_minutes'] == null &&
-                ['inconnu', 'indisponible', 'session', 'synchronisation']
-                    .contains(pause['prevue_etat'])) ...[
+                [
+                  'inconnu',
+                  'indisponible',
+                  'session',
+                  'synchronisation',
+                ].contains(pause['prevue_etat'])) ...[
               const SizedBox(height: 4),
               Text(
                 pause['prevue_etat'] == 'synchronisation'
                     ? 'Pointages à synchroniser — horaire à vérifier.'
                     : pause['prevue_etat'] == 'indisponible'
-                        ? 'Réseau indisponible — horaire à vérifier.'
-                        : pause['prevue_etat'] == 'session'
-                            ? 'Session invalide — horaire à vérifier.'
-                            : 'Horaire à vérifier.',
+                    ? 'Réseau indisponible — horaire à vérifier.'
+                    : pause['prevue_etat'] == 'session'
+                    ? 'Session invalide — horaire à vérifier.'
+                    : 'Horaire à vérifier.',
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontStyle: FontStyle.italic,
@@ -4956,7 +5334,8 @@ class _PointageScreenState extends State<PointageScreen> {
   }
 
   Widget _pastilleNom(String nom, Color couleur) {
-    final couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
+    final couleurTexte =
+        Theme.of(context).textTheme.bodyLarge?.color ??
         EnCheckColors.brunProfond;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -4969,11 +5348,14 @@ class _PointageScreenState extends State<PointageScreen> {
         children: [
           Icon(Icons.circle, size: 7, color: couleur),
           const SizedBox(width: 6),
-          Text(nom,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: couleurTexte)),
+          Text(
+            nom,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: couleurTexte,
+            ),
+          ),
         ],
       ),
     );
@@ -4991,7 +5373,8 @@ class _PointageScreenState extends State<PointageScreen> {
   //   · « À jour »
   // Elle suit le réseau en direct (ConnectivityService.etatEnLigne).
   Widget _pillSync() {
-    final couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
+    final couleurTexte =
+        Theme.of(context).textTheme.bodyLarge?.color ??
         EnCheckColors.brunProfond;
     return ValueListenableBuilder<bool>(
       valueListenable: ConnectivityService.etatEnLigne,
@@ -5002,14 +5385,16 @@ class _PointageScreenState extends State<PointageScreen> {
           texte = 'Envoi en cours…';
           couleurIcone = EnCheckColors.terreChaude;
         } else if (!enLigne) {
-          texte = pointagesEnAttente > 0
-              ? 'Hors ligne · $pointagesEnAttente en attente d\'envoi'
-              : 'Hors ligne';
+          texte =
+              pointagesEnAttente > 0
+                  ? 'Hors ligne · $pointagesEnAttente en attente d\'envoi'
+                  : 'Hors ligne';
           couleurIcone = EnCheckColors.erreur;
         } else if (pointagesEnAttente > 0) {
-          texte = pointagesEnAttente > 1
-              ? '$pointagesEnAttente pointages en attente'
-              : '$pointagesEnAttente pointage en attente';
+          texte =
+              pointagesEnAttente > 1
+                  ? '$pointagesEnAttente pointages en attente'
+                  : '$pointagesEnAttente pointage en attente';
           couleurIcone = EnCheckColors.terreChaude;
         } else {
           texte = 'À jour';
@@ -5026,22 +5411,29 @@ class _PointageScreenState extends State<PointageScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(enLigne ? Icons.wifi : Icons.wifi_off,
-                    size: 13, color: couleurIcone),
+                Icon(
+                  enLigne ? Icons.wifi : Icons.wifi_off,
+                  size: 13,
+                  color: couleurIcone,
+                ),
                 const SizedBox(width: 5),
                 if (syncEnCours)
                   const SizedBox(
-                      width: 11,
-                      height: 11,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: EnCheckColors.terreChaude))
+                    width: 11,
+                    height: 11,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: EnCheckColors.terreChaude,
+                    ),
+                  )
                 else
                   Text(
                     texte,
                     style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: couleurTexte),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: couleurTexte,
+                    ),
                   ),
               ],
             ),
@@ -5063,16 +5455,18 @@ class _PointageScreenState extends State<PointageScreen> {
         child: ElevatedButton.icon(
           onPressed: onTap,
           icon: Icon(icon, size: 17),
-          label: Text(label,
-              style: const TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700)),
+          label: Text(
+            label,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
           style: ElevatedButton.styleFrom(
             backgroundColor: EnCheckColors.brunProfond,
             foregroundColor: EnCheckColors.blanc,
             elevation: 0,
             side: const BorderSide(color: EnCheckColors.orDoux, width: 1.2),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
         ),
       );
@@ -5082,15 +5476,19 @@ class _PointageScreenState extends State<PointageScreen> {
       child: OutlinedButton.icon(
         onPressed: onTap,
         icon: Icon(icon, size: 17),
-        label: Text(label,
-            style: const TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w700)),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: EnCheckColors.terreChaude,
           side: BorderSide(
-              color: EnCheckColors.terreChaude.withOpacity(0.55), width: 1.3),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            color: EnCheckColors.terreChaude.withOpacity(0.55),
+            width: 1.3,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );
@@ -5180,7 +5578,8 @@ class _PointageScreenState extends State<PointageScreen> {
                   ChecklistService.premierPointage,
                 ]),
                 builder: (context, _) {
-                  final faites = 1 +
+                  final faites =
+                      1 +
                       (ChecklistService.motifChoisi.value ? 1 : 0) +
                       (ChecklistService.premierPointage.value ? 1 : 0);
                   if (faites == 3) return icone;
@@ -5246,23 +5645,24 @@ class _PointageScreenState extends State<PointageScreen> {
 
     final confirmer = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Changer de mode de pointage ?'),
-        content: const Text(
-          'Vous allez revenir au choix du mode. Les pointages déjà enregistrés ne seront pas supprimés.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('ANNULER'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Changer de mode de pointage ?'),
+            content: const Text(
+              'Vous allez revenir au choix du mode. Les pointages déjà enregistrés ne seront pas supprimés.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('ANNULER'),
+              ),
+              FilledButton(
+                key: const Key('pointage-confirmer-changement-mode'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('CONTINUER'),
+              ),
+            ],
           ),
-          FilledButton(
-            key: const Key('pointage-confirmer-changement-mode'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('CONTINUER'),
-          ),
-        ],
-      ),
     );
     if (confirmer != true || !mounted) return;
 
@@ -5285,29 +5685,28 @@ class _PointageScreenState extends State<PointageScreen> {
   Future<void> _confirmerRetourIdentificationEntreprise() async {
     final confirmer = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Retour à l’identification de l’entreprise ?'),
-        content: const Text(
-          'Vous allez quitter l’écran de pointage. Les pointages déjà enregistrés ne seront pas supprimés. Pour continuer, vous devrez saisir le code entreprise.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('ANNULER'),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: const Text('Retour à l’identification de l’entreprise ?'),
+            content: const Text(
+              'Vous allez quitter l’écran de pointage. Les pointages déjà enregistrés ne seront pas supprimés. Pour continuer, vous devrez saisir le code entreprise.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('ANNULER'),
+              ),
+              FilledButton(
+                key: const Key('pointage-confirmer-retour-entreprise'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('CONTINUER'),
+              ),
+            ],
           ),
-          FilledButton(
-            key: const Key('pointage-confirmer-retour-entreprise'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('CONTINUER'),
-          ),
-        ],
-      ),
     );
     if (confirmer != true || !mounted) return;
 
-    await Navigator.of(context).pushReplacementNamed<void, void>(
-      '/welcome',
-    );
+    await Navigator.of(context).pushReplacementNamed<void, void>('/welcome');
   }
 
   /// Annule une identification et revient à l'écran d'accueil du pointage.
@@ -5326,16 +5725,17 @@ class _PointageScreenState extends State<PointageScreen> {
     final employe = await Navigator.push<Map<String, dynamic>?>(
       context,
       MaterialPageRoute(
-        builder: (context) => IdentificationSlidePage(
-          titre: 'Pause',
-          sceneAsset: 'assets/scenes/scene_pause.jpg',
-          aide: 'Pour démarrer ou reprendre une pause',
-          entrepriseId: entrepriseId,
-          matriculePrefix:
-              entrepriseSelectionnee?['matricule_prefix']?.toString() ?? '',
-          maquettePause: true,
-          onAccueil: _retourAccueilPublic,
-        ),
+        builder:
+            (context) => IdentificationSlidePage(
+              titre: 'Pause',
+              sceneAsset: 'assets/scenes/scene_pause.jpg',
+              aide: 'Pour démarrer ou reprendre une pause',
+              entrepriseId: entrepriseId,
+              matriculePrefix:
+                  entrepriseSelectionnee?['matricule_prefix']?.toString() ?? '',
+              maquettePause: true,
+              onAccueil: _retourAccueilPublic,
+            ),
       ),
     );
     if (employe == null || !mounted) return;
@@ -5344,8 +5744,7 @@ class _PointageScreenState extends State<PointageScreen> {
     if (employeId == null) return;
     final nom =
         '${employe['first_name'] ?? ''} ${employe['last_name'] ?? ''}'.trim();
-    final liste =
-        await PauseService.pausesOuvertes(enterpriseId: entrepriseId);
+    final liste = await PauseService.pausesOuvertes(enterpriseId: entrepriseId);
     Map<String, dynamic>? ouverte;
     for (final p in liste) {
       if (p['employee_id'] == employeId) ouverte = p;
@@ -5363,7 +5762,9 @@ class _PointageScreenState extends State<PointageScreen> {
     }
     if (ouverte != null) {
       await PauseService.reprendre(
-          employeeId: employeId, enterpriseId: entrepriseId);
+        employeeId: employeId,
+        enterpriseId: entrepriseId,
+      );
     } else {
       await PauseService.partirEnPause(
         employeeId: employeId,
@@ -5375,11 +5776,15 @@ class _PointageScreenState extends State<PointageScreen> {
     }
     if (!mounted) return;
     await _chargerPausesOuvertes();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(ouverte != null
-          ? 'Reprise enregistree. Bon service !'
-          : 'Pause demarree pour $nom.'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ouverte != null
+              ? 'Reprise enregistree. Bon service !'
+              : 'Pause demarree pour $nom.',
+        ),
+      ),
+    );
   }
 
   /// Ferme proprement le scanner avant d'ouvrir l'identification PIN de repli.
@@ -5400,7 +5805,8 @@ class _PointageScreenState extends State<PointageScreen> {
   /// Sans QR, le code PIN reste le parcours par défaut.
   Future<void> _ouvrirActionPointage(String sens) async {
     _dernierSensActionPointage = sens;
-    final mode = _modeAccueilChoisi ??
+    final mode =
+        _modeAccueilChoisi ??
         ModePointagePolicy.principal(qrActif: _moduleQRActif);
     if (mode == MethodePointage.qr) {
       _sensActionQR = sens;
@@ -5438,25 +5844,27 @@ class _PointageScreenState extends State<PointageScreen> {
     //    s'ouvre immédiatement. Le contrôle est attendu au retour, juste
     //    avant d'enregistrer : l'identification prend de toute façon du
     //    temps, le GPS a eu tout le loisir de se résoudre.
-    final futureZone =
-        _moduleGeofencingActif ? _verifierPositionGPS() : null;
+    final futureZone = _moduleGeofencingActif ? _verifierPositionGPS() : null;
     await MesurePerf.enregistrer(
-        'action_pointage_avant_page', chrono.elapsedMilliseconds);
+      'action_pointage_avant_page',
+      chrono.elapsedMilliseconds,
+    );
     final employe = await Navigator.push<Map<String, dynamic>?>(
       context,
       MaterialPageRoute(
-        builder: (context) => IdentificationSlidePage(
-          // ⭐ PTG-01.5 : texte neutre validé — le type réel (Arrivée ou
-          // Départ) s'affiche APRÈS la validation, selon ce qui est
-          // enregistré. La logique de décision ne change pas.
-          titre: 'POINTAGE',
-          sceneAsset: 'assets/scenes/scene_pointage.jpg',
-          aide: 'Identifiez-vous pour pointer.',
-          entrepriseId: entrepriseId,
-          matriculePrefix:
-              entrepriseSelectionnee?['matricule_prefix']?.toString() ?? '',
-          maquettePointage: true,
-        ),
+        builder:
+            (context) => IdentificationSlidePage(
+              // ⭐ PTG-01.5 : texte neutre validé — le type réel (Arrivée ou
+              // Départ) s'affiche APRÈS la validation, selon ce qui est
+              // enregistré. La logique de décision ne change pas.
+              titre: 'POINTAGE',
+              sceneAsset: 'assets/scenes/scene_pointage.jpg',
+              aide: 'Identifiez-vous pour pointer.',
+              entrepriseId: entrepriseId,
+              matriculePrefix:
+                  entrepriseSelectionnee?['matricule_prefix']?.toString() ?? '',
+              maquettePointage: true,
+            ),
       ),
     );
     if (employe == null || !mounted) return;
@@ -5537,7 +5945,8 @@ class _PointageScreenState extends State<PointageScreen> {
     required String label,
     required VoidCallback onTap,
   }) {
-    final couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
+    final couleurTexte =
+        Theme.of(context).textTheme.bodyLarge?.color ??
         EnCheckColors.brunProfond;
     return GestureDetector(
       onTap: onTap,
@@ -5545,24 +5954,27 @@ class _PointageScreenState extends State<PointageScreen> {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(30),
-          border:
-              Border.all(color: couleurTexte.withOpacity(0.35), width: 1.3),
+          border: Border.all(color: couleurTexte.withOpacity(0.35), width: 1.3),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 17, color: couleurTexte),
             const SizedBox(width: 7),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: couleurTexte)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: couleurTexte,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+
   /// Demande matricule + PIN, vérifie l'employé, puis ouvre l'historique.
   ///
   /// Aucun pointage n'est créé : c'est toute la différence avec
@@ -5576,28 +5988,37 @@ class _PointageScreenState extends State<PointageScreen> {
 
     final employee = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => MaJourneeDialog(
-        prefixeEntreprise: (entreprise['matricule_prefix'] ?? '').toString(),
-        verifier: (matriculeComplet, pin) async {
-          // Même vérification d'identité et même repli hors-ligne qu'avant.
-          // La modale ne reçoit que le résultat ; le PIN n'est ni mémorisé
-          // ni affiché en clair et aucun pointage n'est créé ici.
-          final resultat = ConnectivityService.isOnline
-              ? await SupabaseService.verifierEmployee(
-                  entreprise['id'], matriculeComplet, pin)
-              : await LocalDatabase.verifierEmployeeCache(
-                  entreprise['id'], matriculeComplet, pin);
-          if (resultat == null) {
-            return ResultatVerificationJournee.echec(
-              _messageIdentifiants(
-                estHorsLigne: !ConnectivityService.isOnline,
-                type: 'pin',
-              ),
-            );
-          }
-          return ResultatVerificationJournee.reussite(resultat);
-        },
-      ),
+      builder:
+          (_) => MaJourneeDialog(
+            prefixeEntreprise:
+                (entreprise['matricule_prefix'] ?? '').toString(),
+            verifier: (matriculeComplet, pin) async {
+              // Même vérification d'identité et même repli hors-ligne qu'avant.
+              // La modale ne reçoit que le résultat ; le PIN n'est ni mémorisé
+              // ni affiché en clair et aucun pointage n'est créé ici.
+              final resultat =
+                  ConnectivityService.isOnline
+                      ? await SupabaseService.verifierEmployee(
+                        entreprise['id'],
+                        matriculeComplet,
+                        pin,
+                      )
+                      : await LocalDatabase.verifierEmployeeCache(
+                        entreprise['id'],
+                        matriculeComplet,
+                        pin,
+                      );
+              if (resultat == null) {
+                return ResultatVerificationJournee.echec(
+                  _messageIdentifiants(
+                    estHorsLigne: !ConnectivityService.isOnline,
+                    type: 'pin',
+                  ),
+                );
+              }
+              return ResultatVerificationJournee.reussite(resultat);
+            },
+          ),
     );
 
     if (employee == null || !mounted) return;
@@ -5616,9 +6037,10 @@ class _PointageScreenState extends State<PointageScreen> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 3)),
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
         ],
       ),
       child: Row(
@@ -5635,8 +6057,11 @@ class _PointageScreenState extends State<PointageScreen> {
                   height: 30,
                   width: 30,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.business,
-                      color: EnCheckColors.terreChaude),
+                  errorBuilder:
+                      (_, __, ___) => const Icon(
+                        Icons.business,
+                        color: EnCheckColors.terreChaude,
+                      ),
                 ),
               ),
             )
@@ -5666,62 +6091,71 @@ class _PointageScreenState extends State<PointageScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 15,
-              offset: const Offset(0, 5)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(afficherPin ? 'CODE PIN' : 'MATRICULE',
-                  style: EnCheckTextStyles.titreSecondaire),
-              if (afficherPin)
-                GestureDetector(
-                  onTap: () => setState(() {
-                    afficherPin = false;
-                    codePin = '';
-                  }),
-                  child: const Text('← Retour',
-                      style: TextStyle(
-                          color: EnCheckColors.terreChaude, fontSize: 14)),
-                ),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withOpacity(0.07)
-                  : const Color(0xFFF7F2EA),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Center(
-              child: Text(
-                afficherPin
-                    ? (codePin.isEmpty ? '● ● ● ●' : '● ' * codePin.length)
-                    : matriculeComplet,
-                style: EnCheckTextStyles.chiffresMono.copyWith(
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                  letterSpacing: afficherPin ? 8 : 4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    afficherPin ? 'CODE PIN' : 'MATRICULE',
+                    style: EnCheckTextStyles.titreSecondaire,
+                  ),
+                  if (afficherPin)
+                    GestureDetector(
+                      onTap:
+                          () => setState(() {
+                            afficherPin = false;
+                            codePin = '';
+                          }),
+                      child: const Text(
+                        '← Retour',
+                        style: TextStyle(
+                          color: EnCheckColors.terreChaude,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  color:
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white.withOpacity(0.07)
+                          : const Color(0xFFF7F2EA),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: Text(
+                    afficherPin
+                        ? (codePin.isEmpty ? '● ● ● ●' : '● ' * codePin.length)
+                        : matriculeComplet,
+                    style: EnCheckTextStyles.chiffresMono.copyWith(
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                      letterSpacing: afficherPin ? 8 : 4,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
         ),
       ],
     );
@@ -5793,13 +6227,15 @@ class _PointageScreenState extends State<PointageScreen> {
       couleurFond = EnCheckColors.terreChaude;
       couleurTexte = EnCheckColors.blanc;
     } else if (touche == '⌫') {
-      couleurFond = Theme.of(context).cardColor == EnCheckColors.blanc
-          ? EnCheckColors.brunProfond
-          : EnCheckColors.gris;
+      couleurFond =
+          Theme.of(context).cardColor == EnCheckColors.blanc
+              ? EnCheckColors.brunProfond
+              : EnCheckColors.gris;
       couleurTexte = EnCheckColors.blanc;
     } else {
       couleurFond = Theme.of(context).cardColor;
-      couleurTexte = Theme.of(context).textTheme.bodyLarge?.color ??
+      couleurTexte =
+          Theme.of(context).textTheme.bodyLarge?.color ??
           EnCheckColors.brunProfond;
     }
 
@@ -5813,17 +6249,21 @@ class _PointageScreenState extends State<PointageScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
         child: Center(
-          child: Text(touche,
-              style: TextStyle(
-                  color: couleurTexte,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w500)),
+          child: Text(
+            touche,
+            style: TextStyle(
+              color: couleurTexte,
+              fontSize: 21,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
       ),
     );
@@ -5877,8 +6317,10 @@ class _PointageScreenState extends State<PointageScreen> {
         if (afficherPin && codePin.isNotEmpty) {
           codePin = codePin.substring(0, codePin.length - 1);
         } else if (!afficherPin && numeroMatricule.isNotEmpty) {
-          numeroMatricule =
-              numeroMatricule.substring(0, numeroMatricule.length - 1);
+          numeroMatricule = numeroMatricule.substring(
+            0,
+            numeroMatricule.length - 1,
+          );
         }
       } else if (touche == '✓') {
         if (!afficherPin) {
@@ -5918,10 +6360,16 @@ class _PointageScreenState extends State<PointageScreen> {
 
       if (estHorsLigne) {
         employee = await LocalDatabase.verifierEmployeeCache(
-            entrepriseSelectionnee!['id'], matriculeComplet, codePin);
+          entrepriseSelectionnee!['id'],
+          matriculeComplet,
+          codePin,
+        );
       } else {
         employee = await SupabaseService.verifierEmployee(
-            entrepriseSelectionnee!['id'], matriculeComplet, codePin);
+          entrepriseSelectionnee!['id'],
+          matriculeComplet,
+          codePin,
+        );
       }
 
       if (employee != null) {
@@ -5975,7 +6423,8 @@ class _PointageScreenState extends State<PointageScreen> {
         }
       } else {
         _afficherErreur(
-            _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'pin'));
+          _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'pin'),
+        );
         setState(() => chargement = false);
       }
     } catch (e) {
@@ -5993,7 +6442,11 @@ class _PointageScreenState extends State<PointageScreen> {
     if (_pendingEmployee != null) {
       final estHorsLigne = !ConnectivityService.isOnline;
       await _traiterPointage(
-          _pendingEmployee!, 'pin_photo', estHorsLigne, photoBytes);
+        _pendingEmployee!,
+        'pin_photo',
+        estHorsLigne,
+        photoBytes,
+      );
     }
     setState(() {
       _pendingEmployee = null;
@@ -6042,15 +6495,20 @@ class _PointageScreenState extends State<PointageScreen> {
 
       if (estHorsLigne) {
         employee = await LocalDatabase.verifierEmployeeParQR(
-            entrepriseSelectionnee!['id'], qrCode);
+          entrepriseSelectionnee!['id'],
+          qrCode,
+        );
       } else {
         employee = await SupabaseService.verifierEmployeeParQR(
-            entrepriseSelectionnee!['id'], qrCode);
+          entrepriseSelectionnee!['id'],
+          qrCode,
+        );
       }
 
       if (employee == null) {
         _afficherErreur(
-            _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'qr'));
+          _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'qr'),
+        );
         setState(() => chargement = false);
         return;
       }
@@ -6083,8 +6541,7 @@ class _PointageScreenState extends State<PointageScreen> {
     }
   }
 
-  Future<void> _validerPointageQR(
-      String qrCode, Uint8List? photoBytes) async {
+  Future<void> _validerPointageQR(String qrCode, Uint8List? photoBytes) async {
     if (entrepriseSelectionnee == null) return;
 
     // ⏸ En MODE PAUSE, le GPS ne bloque jamais (fiche LOT D).
@@ -6101,10 +6558,14 @@ class _PointageScreenState extends State<PointageScreen> {
 
       if (estHorsLigne) {
         employee = await LocalDatabase.verifierEmployeeParQR(
-            entrepriseSelectionnee!['id'], qrCode);
+          entrepriseSelectionnee!['id'],
+          qrCode,
+        );
       } else {
         employee = await SupabaseService.verifierEmployeeParQR(
-            entrepriseSelectionnee!['id'], qrCode);
+          entrepriseSelectionnee!['id'],
+          qrCode,
+        );
       }
 
       if (employee != null) {
@@ -6127,7 +6588,8 @@ class _PointageScreenState extends State<PointageScreen> {
         await _traiterPointage(employee, method, estHorsLigne, photoBytes);
       } else {
         _afficherErreur(
-            _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'qr'));
+          _messageIdentifiants(estHorsLigne: estHorsLigne, type: 'qr'),
+        );
       }
     } catch (e) {
       _afficherErreur('Erreur: $e');
@@ -6145,8 +6607,10 @@ class _PointageScreenState extends State<PointageScreen> {
   /// 💬 CONTRAT D'ACCÈS (25/10/2026) — message honnête selon la cause réelle
   /// d'un échec d'identification : plus de vide silencieux ni de « incorrect »
   /// mensonger quand c'est le réseau ou le cache de la tablette.
-  String _messageIdentifiants(
-      {required bool estHorsLigne, required String type}) {
+  String _messageIdentifiants({
+    required bool estHorsLigne,
+    required String type,
+  }) {
     if (estHorsLigne) {
       return type == 'qr'
           ? 'Badge incorrect — ou jamais utilisé sur cette tablette (hors-ligne).'
@@ -6176,11 +6640,11 @@ class _PointageScreenState extends State<PointageScreen> {
   // ═══════════════════════════════════════════════════════════
 
   Future<void> _traiterPointage(
-      Map<String, dynamic> employee,
-      String method,
-      bool estHorsLigne,
-      Uint8List? photoBytes,
-      ) async {
+    Map<String, dynamic> employee,
+    String method,
+    bool estHorsLigne,
+    Uint8List? photoBytes,
+  ) async {
     // ⭐ LIVRAISON 21 — LE VERROU, POSÉ AVANT LE PREMIER await.
     //    Un second geste parti pendant que le premier est encore en vol pour le
     //    MÊME employé n'enregistre rien.
@@ -6198,12 +6662,14 @@ class _PointageScreenState extends State<PointageScreen> {
       String typePointage = 'in';
       // ⏱ LATENCE (8/12) : la suggestion serveur tourne EN PARALLÈLE des
       //    vérifications locales — les durées ne s'ajoutent pas.
-      final futureSuggestion = ConnectivityService.isOnline
-          ? SupabaseService.typeSuggere(employee['id'])
-          : Future<Map<String, dynamic>?>.value(null);
+      final futureSuggestion =
+          ConnectivityService.isOnline
+              ? SupabaseService.typeSuggere(employee['id'])
+              : Future<Map<String, dynamic>?>.value(null);
       try {
-        final dernierPointage =
-        await LocalDatabase.dernierPointageCombine(employee['id']);
+        final dernierPointage = await LocalDatabase.dernierPointageCombine(
+          employee['id'],
+        );
 
         // ⭐ LIVRAISON 21 — LE GESTE DOUBLE N'ÉCRIT PLUS RIEN.
         //    Le type du pointage est déduit du DERNIER pointage connu (local ou
@@ -6213,9 +6679,10 @@ class _PointageScreenState extends State<PointageScreen> {
         //    30 jours, les 6 employés, dont l'entrée 20:01:06 suivie d'une
         //    sortie 20:01:15 (9 secondes).
         //    Même seuil que la base : 60 secondes (livraison 20, §1).
-        final instantPrecedent = dernierPointage == null
-            ? null
-            : HeurePointage.instant(dernierPointage);
+        final instantPrecedent =
+            dernierPointage == null
+                ? null
+                : HeurePointage.instant(dernierPointage);
         if (dernierPointage != null && instantPrecedent != null) {
           final ecartSecondes =
               DateTime.now().toUtc().difference(instantPrecedent).inSeconds;
@@ -6223,7 +6690,7 @@ class _PointageScreenState extends State<PointageScreen> {
             if (mounted) {
               _afficherDejaPointe(employee, dernierPointage, ecartSecondes);
             }
-            return;   // ← RIEN n'est enregistré, ni en local ni au serveur
+            return; // ← RIEN n'est enregistré, ni en local ni au serveur
           }
         }
 
@@ -6258,9 +6725,12 @@ class _PointageScreenState extends State<PointageScreen> {
       if (confiance == 'basse') {
         final tAvantChoix = chrono.elapsedMilliseconds;
         final choix = await _demanderTypePointage(
-            typePointage, anomalie, seuilPresenceHeures);
+          typePointage,
+          anomalie,
+          seuilPresenceHeures,
+        );
         attenteEmployeMs += chrono.elapsedMilliseconds - tAvantChoix;
-        if (choix == null) return;   // annulé : RIEN n'est enregistré
+        if (choix == null) return; // annulé : RIEN n'est enregistré
         typePointage = choix;
         origineDecision = 'manuel_employe';
         // ⭐ FICHE ARBITRAGE 2/3, P1 — un doute TRANCHÉ PAR L'HUMAIN n'est
@@ -6323,10 +6793,12 @@ class _PointageScreenState extends State<PointageScreen> {
                 motifFermeture: 'reprise',
               );
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: const Text('▶ Reprise enregistrée. Bon service !'),
-                backgroundColor: EnCheckColors.succes,
-              ));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('▶ Reprise enregistrée. Bon service !'),
+                  backgroundColor: EnCheckColors.succes,
+                ),
+              );
               _chargerPausesOuvertes();
             }
             return;
@@ -6395,15 +6867,22 @@ class _PointageScreenState extends State<PointageScreen> {
           // Le début de service du jour est mémorisé dès qu'on le connaît :
           // les dialogues afficheront « Travaillé » même plus tard hors-ligne.
           await PauseService.memoriserDebutService(
-              employee['id'] as String,
-              PauseService.instantDeConfiance().toIso8601String());
+            employee['id'] as String,
+            PauseService.instantDeConfiance().toIso8601String(),
+          );
         }
         if (mounted) {
           // Pas d'identifiant serveur encore : le modal se comporte comme le
           // cas hors-ligne (pas de correction proposée depuis le modal).
-          _afficherSucces(employee['first_name'], employee['last_name'],
-              typePointage, estHorsLigne, employee, photoBytes,
-              attendanceId: null);
+          _afficherSucces(
+            employee['first_name'],
+            employee['last_name'],
+            typePointage,
+            estHorsLigne,
+            employee,
+            photoBytes,
+            attendanceId: null,
+          );
         }
         // ⏱ RETOUR À L'ACCUEIL — mesuré sur la frame où la confirmation
         //    apparaît. Budget de la conception validée : moins de 500 ms.
@@ -6411,7 +6890,9 @@ class _PointageScreenState extends State<PointageScreen> {
           final ecoule = chrono.elapsedMilliseconds;
           MesurePerf.enregistrer('retour_accueil', ecoule);
           MesurePerf.enregistrer(
-              'retour_accueil_hors_attente', ecoule - attenteEmployeMs);
+            'retour_accueil_hors_attente',
+            ecoule - attenteEmployeMs,
+          );
         });
 
         // ⏱ RETOUR OPTIMISTE — la chaîne lourde (ENREGISTREMENT, photo,
@@ -6424,15 +6905,16 @@ class _PointageScreenState extends State<PointageScreen> {
             String? pointageIdFinal = pointageId;
             if (!estHorsLigne) {
               try {
-                pointageIdFinal = await GeofencingService.enregistrerPointageAvecGeo(
-                  employeeId: employee['id'],
-                  enterpriseId: employee['enterprise_id'],
-                  checkType: typePointage,
-                  method: method,
-                  position: _currentPosition,
-                  verificationZone: _verificationZone,
-                  clientRef: intentionPartagee,
-                );
+                pointageIdFinal =
+                    await GeofencingService.enregistrerPointageAvecGeo(
+                      employeeId: employee['id'],
+                      enterpriseId: employee['enterprise_id'],
+                      checkType: typePointage,
+                      method: method,
+                      position: _currentPosition,
+                      verificationZone: _verificationZone,
+                      clientRef: intentionPartagee,
+                    );
               } catch (e) {
                 print('⚠️ Enregistrement différé échoué : $e');
                 pointageIdFinal = null;
@@ -6448,7 +6930,9 @@ class _PointageScreenState extends State<PointageScreen> {
                   clientRef: intentionPartagee,
                   intention: intentionPartagee,
                 );
-                print('⚠️ Enregistrement direct impossible — pointage mis en file.');
+                print(
+                  '⚠️ Enregistrement direct impossible — pointage mis en file.',
+                );
               }
             }
             if (photoBytes != null && pointageIdFinal != null) {
@@ -6478,7 +6962,9 @@ class _PointageScreenState extends State<PointageScreen> {
             print('⚠️ suite du pointage (arrière-plan) : $e');
           } finally {
             MesurePerf.enregistrer(
-                'pointage_complet', chrono.elapsedMilliseconds);
+              'pointage_complet',
+              chrono.elapsedMilliseconds,
+            );
           }
         }());
       } else {
@@ -6559,7 +7045,9 @@ class _PointageScreenState extends State<PointageScreen> {
   /// inventée. Le décompte complet arrivera avec `encheck_pauses_mes_pauses`
   /// (lot 2).
   Future<String?> _travailleDuJour(
-      String employeId, DateTime maintenantUtc) async {
+    String employeId,
+    DateTime maintenantUtc,
+  ) async {
     try {
       final debut = await _chercherDebutService(employeId, maintenantUtc);
       if (debut == null) return null;
@@ -6586,35 +7074,43 @@ class _PointageScreenState extends State<PointageScreen> {
   /// Le premier pointage « in » de la journée : la mémoire locale, puis les
   /// pointages en attente, puis l'historique serveur. `null` = inconnu.
   Future<DateTime?> _chercherDebutService(
-      String employeId, DateTime maintenantUtc) async {
+    String employeId,
+    DateTime maintenantUtc,
+  ) async {
     try {
       final memorise = await PauseService.lireDebutService(employeId);
       if (memorise != null) return memorise;
 
-      final jourNow = HeurePointage
-          .jourDePointage({'check_time': maintenantUtc.toIso8601String()});
+      final jourNow = HeurePointage.jourDePointage({
+        'check_time': maintenantUtc.toIso8601String(),
+      });
       DateTime? debut;
 
-      final pending =
-          await LocalDatabase.getPointagesPendingParEmploye(employeId);
+      final pending = await LocalDatabase.getPointagesPendingParEmploye(
+        employeId,
+      );
       for (final p in pending) {
         if (p['check_type'] != 'in') continue;
         final t = HeurePointage.instant(p);
         if (t == null) continue;
-        final jour =
-            HeurePointage.jourDePointage({'check_time': t.toIso8601String()});
+        final jour = HeurePointage.jourDePointage({
+          'check_time': t.toIso8601String(),
+        });
         if (jour == jourNow && (debut == null || t.isBefore(debut))) debut = t;
       }
 
       if (debut == null && ConnectivityService.isOnline) {
-        final histo = await SupabaseService.getHistoriquePointages(employeId,
-            limite: 100);
+        final histo = await SupabaseService.getHistoriquePointages(
+          employeId,
+          limite: 100,
+        );
         for (final p in histo) {
           if (p['check_type'] != 'in') continue;
           final t = HeurePointage.instant(p);
           if (t == null) continue;
-          final jour = HeurePointage
-              .jourDePointage({'check_time': t.toIso8601String()});
+          final jour = HeurePointage.jourDePointage({
+            'check_time': t.toIso8601String(),
+          });
           if (jour == jourNow && (debut == null || t.isBefore(debut))) {
             debut = t;
           }
@@ -6623,7 +7119,9 @@ class _PointageScreenState extends State<PointageScreen> {
 
       if (debut != null) {
         await PauseService.memoriserDebutService(
-            employeId, debut.toUtc().toIso8601String());
+          employeId,
+          debut.toUtc().toIso8601String(),
+        );
         return debut;
       }
     } catch (e) {
@@ -6636,7 +7134,8 @@ class _PointageScreenState extends State<PointageScreen> {
   /// des révisions et de l'entrée serveur est considéré périmé : il ne fournit
   /// jamais une durée sans lecture courante et contrôles de file.
   Future<Map<String, dynamic>> _previsionPauseDe(
-      Map<String, dynamic> pause) async {
+    Map<String, dynamic> pause,
+  ) async {
     final directBrut = pause['prevue_minutes'];
     final direct = directBrut is num ? directBrut.toInt() : null;
     final cle = pause['prevue_cle_cache'];
@@ -6647,7 +7146,8 @@ class _PointageScreenState extends State<PointageScreen> {
     final employeId = pause['employee_id'];
     final entrepriseId = pause['enterprise_id'];
     final segments = cle is String ? cle.split('\u001f') : const <String>[];
-    final cacheCoherent = pause['prevue_cache_verifiee'] == true &&
+    final cacheCoherent =
+        pause['prevue_cache_verifiee'] == true &&
         pause['prevue_systeme'] == 'versionne' &&
         direct != null &&
         employeId is String &&
@@ -6662,16 +7162,18 @@ class _PointageScreenState extends State<PointageScreen> {
         segments[3] == jour &&
         segments[4] == entree &&
         segments[5] == '${revisionHoraire['type']}:${revisionHoraire['id']}' &&
-        segments[6] == '${revisionParametres['type']}:${revisionParametres['id']}';
+        segments[6] ==
+            '${revisionParametres['type']}:${revisionParametres['id']}';
     if (!ConnectivityService.isOnline) {
       return {
         'ok': false,
         'systeme': 'inconnu',
         'etat': 'indisponible',
         'trouvee': false,
-        'verification': cacheCoherent
-            ? 'cache_versionne_perime_possible'
-            : (direct == null ? 'absente' : 'cache_perime'),
+        'verification':
+            cacheCoherent
+                ? 'cache_versionne_perime_possible'
+                : (direct == null ? 'absente' : 'cache_perime'),
         if (cacheCoherent) 'cache_minutes': direct,
         if (cacheCoherent) 'cache_jour': jour,
         if (cacheCoherent) 'cache_revision_horaire': revisionHoraire,
@@ -6680,8 +7182,10 @@ class _PointageScreenState extends State<PointageScreen> {
     }
     // Les lignes du bandeau provenant d'un autre appareil n'exposent pas
     // toujours l'identité salarié : dans ce cas, aucune recherche élargie.
-    if (employeId is! String || employeId.isEmpty ||
-        entrepriseId is! String || entrepriseId.isEmpty) {
+    if (employeId is! String ||
+        employeId.isEmpty ||
+        entrepriseId is! String ||
+        entrepriseId.isEmpty) {
       return {
         'ok': false,
         'systeme': 'inconnu',
@@ -6694,17 +7198,16 @@ class _PointageScreenState extends State<PointageScreen> {
       final res = await PauseService.pausePrevue(
         employeeId: employeId,
         enterpriseId: entrepriseId,
-        mode: _kioskMode
-            ? PauseLectureMode.borne
-            : PauseLectureMode.salarie,
+        mode: _kioskMode ? PauseLectureMode.borne : PauseLectureMode.salarie,
       );
       return {
         ...res,
-        'verification': res['revisions_verifiees'] == true
-            ? 'revisions_et_file_verifiees'
-            : (res['systeme'] == 'ancien'
-                ? 'ancienne_lecture_non_versionnee'
-                : 'non_verifiee'),
+        'verification':
+            res['revisions_verifiees'] == true
+                ? 'revisions_et_file_verifiees'
+                : (res['systeme'] == 'ancien'
+                    ? 'ancienne_lecture_non_versionnee'
+                    : 'non_verifiee'),
       };
     } catch (_) {
       return {
@@ -6726,41 +7229,45 @@ class _PointageScreenState extends State<PointageScreen> {
   /// Renvoie 'rester_travailler', 'terminer' ou 'moins_longue'. Une
   /// fermeture sans choix n'écrit rien (dialogue non disqualifiable).
   Future<String?> _dialogueSortiePendantPause(
-      Map<String, dynamic> pause) async {
+    Map<String, dynamic> pause,
+  ) async {
     final debut = HeurePointage.instantDe(pause['debut']);
     final maintenant = PauseService.instantDeConfiance();
-    final depuis = debut == null
-        ? '0:00'
-        : _dureeHM(maintenant.difference(debut));
+    final depuis =
+        debut == null ? '0:00' : _dureeHM(maintenant.difference(debut));
     final prevision = await _previsionPauseDe(pause);
     final minutesBrutes = prevision['minutes'];
-    final prevue = prevision['trouvee'] == true && minutesBrutes is num
-        ? minutesBrutes.toInt()
-        : null;
-    final cloture =
-        PauseService.heureCourteDe(maintenant.toIso8601String());
-    final travaille =
-        await _travailleDuJour(pause['employee_id'] as String, maintenant);
+    final prevue =
+        prevision['trouvee'] == true && minutesBrutes is num
+            ? minutesBrutes.toInt()
+            : null;
+    final cloture = PauseService.heureCourteDe(maintenant.toIso8601String());
+    final travaille = await _travailleDuJour(
+      pause['employee_id'] as String,
+      maintenant,
+    );
 
-    final dureePrevue = prevue != null
-        ? ' (prévue ${_dureeHM(Duration(minutes: prevue))})'
-        : prevision['etat'] == 'desactive'
+    final dureePrevue =
+        prevue != null
+            ? ' (prévue ${_dureeHM(Duration(minutes: prevue))})'
+            : prevision['etat'] == 'desactive'
             ? ' (planning désactivé)'
             : prevision['etat'] == 'sans_pause'
-                ? ' (aucune pause prévue)'
-                : prevision['etat'] == 'repos'
-                    ? ' (jour de repos)'
-                    : prevision['etat'] == 'synchronisation'
-                        ? ' (pointages à synchroniser — horaire à vérifier)'
-                        : prevision['etat'] == 'indisponible'
-                            ? ' (réseau indisponible — horaire à vérifier)'
-                            : prevision['etat'] == 'session'
-                                ? ' (session invalide — horaire à vérifier)'
-                                : prevision['etat'] == 'inconnu'
-                                    ? ' (horaire à vérifier)'
-                                    : '';
+            ? ' (aucune pause prévue)'
+            : prevision['etat'] == 'repos'
+            ? ' (jour de repos)'
+            : prevision['etat'] == 'synchronisation'
+            ? ' (pointages à synchroniser — horaire à vérifier)'
+            : prevision['etat'] == 'indisponible'
+            ? ' (réseau indisponible — horaire à vérifier)'
+            : prevision['etat'] == 'session'
+            ? ' (session invalide — horaire à vérifier)'
+            : prevision['etat'] == 'inconnu'
+            ? ' (horaire à vérifier)'
+            : '';
     final bilan = travaille == null ? '' : ' — Travaillé $travaille';
-    final texte = 'Vous êtes en pause depuis $depuis$dureePrevue. '
+    final texte =
+        'Vous êtes en pause depuis $depuis$dureePrevue. '
         'Terminer votre journée ? '
         'Pause clôturée à $cloture$bilan.';
 
@@ -6768,41 +7275,48 @@ class _PointageScreenState extends State<PointageScreen> {
     //    Seul ce cas ajoute le 3e bouton — jamais ailleurs.
     final entrepriseId = pause['enterprise_id'] as String?;
     final plafond = await PauseService.plafondPause(entrepriseId ?? '');
-    final dureeMin =
-        debut == null ? 0 : maintenant.difference(debut).inMinutes;
+    final dureeMin = debut == null ? 0 : maintenant.difference(debut).inMinutes;
     final suspecte = dureeMin > plafond;
 
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(ctx).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Text(texte,
-            style: TextStyle(
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(ctx).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            content: Text(
+              texte,
+              style: TextStyle(
                 fontSize: 16,
-                color: Theme.of(ctx).textTheme.bodyLarge?.color)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'rester_travailler'),
-            child: const Text('Rester travailler'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, 'terminer'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.terreChaude,
-              foregroundColor: EnCheckColors.blanc,
+                color: Theme.of(ctx).textTheme.bodyLarge?.color,
+              ),
             ),
-            child: const Text('Terminer ma journée'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'rester_travailler'),
+                child: const Text('Rester travailler'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, 'terminer'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.terreChaude,
+                  foregroundColor: EnCheckColors.blanc,
+                ),
+                child: const Text('Terminer ma journée'),
+              ),
+              if (suspecte)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'moins_longue'),
+                  child: const Text(
+                    'Ma pause a duré moins longtemps',
+                    style: TextStyle(color: EnCheckColors.terreChaude),
+                  ),
+                ),
+            ],
           ),
-          if (suspecte)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, 'moins_longue'),
-              child: const Text('Ma pause a duré moins longtemps',
-                  style: TextStyle(color: EnCheckColors.terreChaude)),
-            ),
-        ],
-      ),
     );
   }
 
@@ -6811,8 +7325,7 @@ class _PointageScreenState extends State<PointageScreen> {
   /// la pause et maintenant. La correction est TRACÉE (journal
   /// `correction: true` + fin différente du tap) et jamais bloquante.
   /// Renvoie la fin choisie, ou `null` = annulé (aucune écriture).
-  Future<DateTime?> _dialogueCorrectionPause(
-      Map<String, dynamic> pause) async {
+  Future<DateTime?> _dialogueCorrectionPause(Map<String, dynamic> pause) async {
     final debut = HeurePointage.instantDe(pause['debut']);
     final maintenant = PauseService.instantDeConfiance();
     if (debut == null || !maintenant.isAfter(debut)) return null;
@@ -6831,12 +7344,14 @@ class _PointageScreenState extends State<PointageScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setLocal) {
-            final finChoisie =
-                debut.add(Duration(minutes: minutesChoisies.round()));
+            final finChoisie = debut.add(
+              Duration(minutes: minutesChoisies.round()),
+            );
             return AlertDialog(
               backgroundColor: Theme.of(ctx).cardColor,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+                borderRadius: BorderRadius.circular(20),
+              ),
               title: const Text('Fin réelle de la pause'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -6847,8 +7362,9 @@ class _PointageScreenState extends State<PointageScreen> {
                     '${PauseService.heureCourteDe(debut.toIso8601String())}. '
                     'Glissez la fin réelle — entre le début et maintenant.',
                     style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(ctx).textTheme.bodyMedium?.color),
+                      fontSize: 14,
+                      color: Theme.of(ctx).textTheme.bodyMedium?.color,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Text(
@@ -6856,16 +7372,18 @@ class _PointageScreenState extends State<PointageScreen> {
                     '${PauseService.heureCourteDe(finChoisie.toIso8601String())} '
                     '(durée ${_dureeHM(finChoisie.difference(debut))})',
                     style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: EnCheckColors.terreChaude),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: EnCheckColors.terreChaude,
+                    ),
                   ),
                   Slider(
                     value: minutesChoisies.toDouble(),
                     min: 1,
                     max: totalMin.toDouble(),
                     divisions: totalMin > 1 ? totalMin - 1 : 1,
-                    onChanged: (v) => setLocal(() => minutesChoisies = v.round()),
+                    onChanged:
+                        (v) => setLocal(() => minutesChoisies = v.round()),
                   ),
                 ],
               ),
@@ -6895,40 +7413,46 @@ class _PointageScreenState extends State<PointageScreen> {
   ///   [Rester en pause] [Reprendre le service]
   /// Renvoie 'rester_en_pause' ou 'reprendre'.
   Future<String?> _dialogueArriveePendantPause(
-      Map<String, dynamic> pause) async {
+    Map<String, dynamic> pause,
+  ) async {
     final debut = HeurePointage.instantDe(pause['debut']);
     final maintenant = PauseService.instantDeConfiance();
-    final depuis = debut == null
-        ? '0:00'
-        : _dureeHM(maintenant.difference(debut));
+    final depuis =
+        debut == null ? '0:00' : _dureeHM(maintenant.difference(debut));
 
     final texte = 'Vous êtes en pause depuis $depuis. Reprendre le service ?';
 
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(ctx).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Text(texte,
-            style: TextStyle(
-                fontSize: 16,
-                color: Theme.of(ctx).textTheme.bodyLarge?.color)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'rester_en_pause'),
-            child: const Text('Rester en pause'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, 'reprendre'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: EnCheckColors.succes,
-              foregroundColor: EnCheckColors.blanc,
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(ctx).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            child: const Text('Reprendre le service'),
+            content: Text(
+              texte,
+              style: TextStyle(
+                fontSize: 16,
+                color: Theme.of(ctx).textTheme.bodyLarge?.color,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'rester_en_pause'),
+                child: const Text('Rester en pause'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, 'reprendre'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EnCheckColors.succes,
+                  foregroundColor: EnCheckColors.blanc,
+                ),
+                child: const Text('Reprendre le service'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
@@ -6941,52 +7465,62 @@ class _PointageScreenState extends State<PointageScreen> {
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Theme.of(ctx).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Diagnostic de vitesse'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Mesures locales réelles de cette tablette '
-                '(les 100 dernières par ligne). Objectif du retour à '
-                'l\'accueil : moins de ${MesurePerf.budgetRetourAccueilMs} ms.',
-                style: const TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              if (resumes.isEmpty)
-                const Text('Pas encore de mesure : faites un pointage.',
-                    style: TextStyle(fontSize: 13))
-              else
-                for (final r in resumes) ...[
-                  Text('${r['nom']} (n=${r['n']})',
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700)),
+      builder:
+          (ctx) => AlertDialog(
+            backgroundColor: Theme.of(ctx).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text('Diagnostic de vitesse'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                      'p50 ${r['p50']} ms · p95 ${r['p95']} ms · max ${r['max']} ms',
-                      style: const TextStyle(fontSize: 12)),
-                  const SizedBox(height: 8),
+                    'Mesures locales réelles de cette tablette '
+                    '(les 100 dernières par ligne). Objectif du retour à '
+                    'l\'accueil : moins de ${MesurePerf.budgetRetourAccueilMs} ms.',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  if (resumes.isEmpty)
+                    const Text(
+                      'Pas encore de mesure : faites un pointage.',
+                      style: TextStyle(fontSize: 13),
+                    )
+                  else
+                    for (final r in resumes) ...[
+                      Text(
+                        '${r['nom']} (n=${r['n']})',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'p50 ${r['p50']} ms · p95 ${r['p95']} ms · max ${r['max']} ms',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                 ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await MesurePerf.reinitialiser();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('RÉINITIALISER'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('FERMER'),
+              ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await MesurePerf.reinitialiser();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('RÉINITIALISER'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('FERMER'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -6997,13 +7531,11 @@ class _PointageScreenState extends State<PointageScreen> {
   String? _getEmployeeScheduleInfo() {
     if (_employeeSchedule == null) return null;
     if (_employeeSchedule!['use_custom_hours'] == true) {
-      final start = _employeeSchedule!['custom_start_time']
-          ?.toString()
-          .substring(0, 5) ??
+      final start =
+          _employeeSchedule!['custom_start_time']?.toString().substring(0, 5) ??
           '--:--';
-      final end = _employeeSchedule!['custom_end_time']
-          ?.toString()
-          .substring(0, 5) ??
+      final end =
+          _employeeSchedule!['custom_end_time']?.toString().substring(0, 5) ??
           '--:--';
       return '$start - $end';
     }
@@ -7034,86 +7566,99 @@ class _PointageScreenState extends State<PointageScreen> {
   ) {
     final estEntree = dernierPointage['check_type'] == 'in';
     final heure = HeurePointage.heureDePointage(dernierPointage);
-    final secondes = ecartSecondes <= 1 ? '1 seconde' : '$ecartSecondes secondes';
+    final secondes =
+        ecartSecondes <= 1 ? '1 seconde' : '$ecartSecondes secondes';
 
     showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            const Icon(Icons.timer_outlined,
-                color: EnCheckColors.terreChaude, size: 30),
-            const SizedBox(width: 10),
-            const Text(
-              'DÉJÀ POINTÉ',
-              style: TextStyle(
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Row(
+              children: [
+                const Icon(
+                  Icons.timer_outlined,
                   color: EnCheckColors.terreChaude,
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: 2),
+                  size: 30,
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'DÉJÀ POINTÉ',
+                  style: TextStyle(
+                    color: EnCheckColors.terreChaude,
+                    fontWeight: FontWeight.w300,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Bonjour ${employee['first_name']} ${employee['last_name']}',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).textTheme.bodyLarge?.color,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Bonjour ${employee['first_name']} ${employee['last_name']}',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Votre ${estEntree ? 'arrivée' : 'départ'} de $heure a bien été '
+                  'enregistrée, il y a $secondes.',
+                  style: TextStyle(
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Rien n\'a été ajouté : un second pointage à moins d\'une minute '
+                  'n\'est jamais pris en compte.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('FERMER'),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Votre ${estEntree ? 'arrivée' : 'départ'} de $heure a bien été '
-              'enregistrée, il y a $secondes.',
-              style: TextStyle(
-                  color: Theme.of(context).textTheme.bodyMedium?.color),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Rien n\'a été ajouté : un second pointage à moins d\'une minute '
-              'n\'est jamais pris en compte.',
-              style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodySmall?.color),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('FERMER'),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _afficherSucces(
-      String prenom,
-      String nom,
-      String type,
-      bool horsLigne,
-      Map<String, dynamic> employee,
-      Uint8List? photoBytes, {
-        /// Identifiant du pointage côté serveur. Sans lui, aucune correction
-        /// n'est proposée (cas du hors-ligne : le pointage n'existe pas encore
-        /// sur le serveur, il attend dans la file d'attente locale).
-        String? attendanceId,
-      }) {
+    String prenom,
+    String nom,
+    String type,
+    bool horsLigne,
+    Map<String, dynamic> employee,
+    Uint8List? photoBytes, {
+
+    /// Identifiant du pointage côté serveur. Sans lui, aucune correction
+    /// n'est proposée (cas du hors-ligne : le pointage n'existe pas encore
+    /// sur le serveur, il attend dans la file d'attente locale).
+    String? attendanceId,
+  }) {
     // 🧭 Checklist : le premier pointage est fait.
     ChecklistService.marquerPremierPointage();
     _memoriserEtatPointage(type, horsLigne);
-    unawaited(AnnonceVocaleService.instance.annoncerSucces(
-      prenom: prenom,
-      typePointage: type,
-    ));
+    unawaited(
+      AnnonceVocaleService.instance.annoncerSucces(
+        prenom: prenom,
+        typePointage: type,
+      ),
+    );
     final estEntree = type == 'in';
     final horaires = _getEmployeeScheduleInfo();
 
@@ -7126,199 +7671,235 @@ class _PointageScreenState extends State<PointageScreen> {
       builder: (context) {
         dialogueContext = context;
         return AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(estEntree ? Icons.login : Icons.logout,
-                color: EnCheckColors.succes, size: 30),
-            const SizedBox(width: 10),
-            Text(
-              estEntree ? 'Arrivée' : 'Départ',
-              style: const TextStyle(
+          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Row(
+            children: [
+              Icon(
+                estEntree ? Icons.login : Icons.logout,
+                color: EnCheckColors.succes,
+                size: 30,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                estEntree ? 'Arrivée' : 'Départ',
+                style: const TextStyle(
                   color: EnCheckColors.succes,
                   fontWeight: FontWeight.w300,
-                  letterSpacing: 2),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (photoBytes != null) ...[
-                Center(
-                  child: Container(
-                    width: 100,
-                    height: 130,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border:
-                      Border.all(color: EnCheckColors.succes, width: 3),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: Image.memory(photoBytes, fit: BoxFit.cover),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
-              ],
-              Text(
-                'Bonjour $prenom $nom',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                  letterSpacing: 2,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Pointage enregistré à $heureActuelle',
-                style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyMedium?.color),
-              ),
-              if (_verificationZone != null &&
-                  _verificationZone!['is_within_zone'] != null) ...[
-                const SizedBox(height: 15),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: (_verificationZone!['is_within_zone'] == true
-                        ? EnCheckColors.succes
-                        : EnCheckColors.erreur)
-                        .withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: _verificationZone!['is_within_zone'] == true
-                          ? EnCheckColors.succes
-                          : EnCheckColors.erreur,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _verificationZone!['is_within_zone'] == true
-                            ? Icons.location_on
-                            : Icons.location_off,
-                        color: _verificationZone!['is_within_zone'] == true
-                            ? EnCheckColors.succes
-                            : EnCheckColors.erreur,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        _verificationZone!['is_within_zone'] == true
-                            ? 'Dans la zone autorisée'
-                            : 'Hors zone',
-                        style: TextStyle(
-                          color: _verificationZone!['is_within_zone'] == true
-                              ? EnCheckColors.succes
-                              : EnCheckColors.erreur,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (horaires != null) ...[
-                const SizedBox(height: 15),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: EnCheckColors.terreChaude.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.schedule,
-                          color: EnCheckColors.terreChaude, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Vos horaires',
-                                style: TextStyle(
-                                    color: EnCheckColors.terreChaude,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold)),
-                            Text(horaires,
-                                style: const TextStyle(
-                                    color: EnCheckColors.terreChaude,
-                                    fontSize: 14)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (horsLigne) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: EnCheckColors.terreChaude.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.wifi_off,
-                          color: EnCheckColors.terreChaude, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Sauvegardé hors-ligne.\nSera synchronisé automatiquement.',
-                          style: TextStyle(
-                              color: EnCheckColors.terreChaude, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ],
           ),
-        ),
-        actions: [
-          BoutonPersonneSuivante(
-            actif: _personneSuivanteActive,
-            onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (photoBytes != null) ...[
+                  Center(
+                    child: Container(
+                      width: 100,
+                      height: 130,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: EnCheckColors.succes,
+                          width: 3,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: Image.memory(photoBytes, fit: BoxFit.cover),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                ],
+                Text(
+                  'Bonjour $prenom $nom',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Pointage enregistré à $heureActuelle',
+                  style: TextStyle(
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                  ),
+                ),
+                if (_verificationZone != null &&
+                    _verificationZone!['is_within_zone'] != null) ...[
+                  const SizedBox(height: 15),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: (_verificationZone!['is_within_zone'] == true
+                              ? EnCheckColors.succes
+                              : EnCheckColors.erreur)
+                          .withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color:
+                            _verificationZone!['is_within_zone'] == true
+                                ? EnCheckColors.succes
+                                : EnCheckColors.erreur,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _verificationZone!['is_within_zone'] == true
+                              ? Icons.location_on
+                              : Icons.location_off,
+                          color:
+                              _verificationZone!['is_within_zone'] == true
+                                  ? EnCheckColors.succes
+                                  : EnCheckColors.erreur,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _verificationZone!['is_within_zone'] == true
+                              ? 'Dans la zone autorisée'
+                              : 'Hors zone',
+                          style: TextStyle(
+                            color:
+                                _verificationZone!['is_within_zone'] == true
+                                    ? EnCheckColors.succes
+                                    : EnCheckColors.erreur,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (horaires != null) ...[
+                  const SizedBox(height: 15),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: EnCheckColors.terreChaude.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule,
+                          color: EnCheckColors.terreChaude,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Vos horaires',
+                                style: TextStyle(
+                                  color: EnCheckColors.terreChaude,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                horaires,
+                                style: const TextStyle(
+                                  color: EnCheckColors.terreChaude,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (horsLigne) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: EnCheckColors.terreChaude.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.wifi_off,
+                          color: EnCheckColors.terreChaude,
+                          size: 20,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sauvegardé hors-ligne.\nSera synchronisé automatiquement.',
+                            style: TextStyle(
+                              color: EnCheckColors.terreChaude,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          // L'employé peut corriger son propre type. La base limite la
-          // fenêtre à 30 minutes et garde la trace : l'admin verra dans la
-          // page Pointages que ce pointage a été modifié.
-          if (attendanceId != null)
+          actions: [
+            BoutonPersonneSuivante(
+              actif: _personneSuivanteActive,
+              onRetourAuPointage: _ouvrirPointagePourPersonneSuivante,
+            ),
+            // L'employé peut corriger son propre type. La base limite la
+            // fenêtre à 30 minutes et garde la trace : l'admin verra dans la
+            // page Pointages que ce pointage a été modifié.
+            if (attendanceId != null)
+              TextButton(
+                onPressed: () {
+                  _timerPersonneSuivante?.cancel();
+                  _demanderCorrectionType(attendanceId, employee, type);
+                },
+                child: const Text(
+                  'CORRIGER',
+                  style: TextStyle(
+                    color: EnCheckColors.terreChaude,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
             TextButton(
               onPressed: () {
                 _timerPersonneSuivante?.cancel();
-                _demanderCorrectionType(attendanceId, employee, type);
+                _ouvrirHistoriqueDepuisModale(context, employee);
               },
-              child: const Text('CORRIGER',
-                  style: TextStyle(
-                      color: EnCheckColors.terreChaude, letterSpacing: 2)),
+              child: Text(
+                'HISTORIQUE',
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                  letterSpacing: 2,
+                ),
+              ),
             ),
-          TextButton(
-            onPressed: () {
-              _timerPersonneSuivante?.cancel();
-              _ouvrirHistoriqueDepuisModale(context, employee);
-            },
-            child: Text('HISTORIQUE',
+            TextButton(
+              onPressed: () => _revenirAuPointageApresSucces(context),
+              child: const Text(
+                'FERMER',
                 style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyLarge?.color,
-                    letterSpacing: 2)),
-          ),
-          TextButton(
-            onPressed: () => _revenirAuPointageApresSucces(context),
-            child: const Text('FERMER',
-                style: TextStyle(
-                    color: EnCheckColors.terreChaude, letterSpacing: 2)),
-          ),
-        ],
+                  color: EnCheckColors.terreChaude,
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -7395,71 +7976,97 @@ class _PointageScreenState extends State<PointageScreen> {
   void _afficherErreurGeofencing(Map<String, dynamic> verification) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.location_off, color: EnCheckColors.erreur, size: 30),
-            SizedBox(width: 10),
-            Text('HORS ZONE',
-                style: TextStyle(
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Row(
+              children: [
+                Icon(Icons.location_off, color: EnCheckColors.erreur, size: 30),
+                SizedBox(width: 10),
+                Text(
+                  'HORS ZONE',
+                  style: TextStyle(
                     color: EnCheckColors.erreur,
                     fontWeight: FontWeight.w300,
-                    letterSpacing: 2)),
-          ],
-        ),
-        content: Text(
-          verification['message'] ?? 'Vous êtes hors de la zone autorisée',
-          style:
-          TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('COMPRIS',
-                style: TextStyle(
-                    color: EnCheckColors.terreChaude, letterSpacing: 2)),
+                    letterSpacing: 2,
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              verification['message'] ?? 'Vous êtes hors de la zone autorisée',
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'COMPRIS',
+                  style: TextStyle(
+                    color: EnCheckColors.terreChaude,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 
   void _afficherErreur(String message) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.error_outline, color: EnCheckColors.erreur, size: 30),
-            SizedBox(width: 10),
-            Text('ERREUR',
-                style: TextStyle(
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Row(
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  color: EnCheckColors.erreur,
+                  size: 30,
+                ),
+                SizedBox(width: 10),
+                Text(
+                  'ERREUR',
+                  style: TextStyle(
                     color: EnCheckColors.erreur,
                     fontWeight: FontWeight.w300,
-                    letterSpacing: 2)),
-          ],
-        ),
-        content: Text(message,
-            style: TextStyle(
-                color: Theme.of(context).textTheme.bodyLarge?.color)),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              setState(() => codePin = '');
-            },
-            child: const Text('RÉESSAYER',
-                style: TextStyle(
-                    color: EnCheckColors.terreChaude, letterSpacing: 2)),
+                    letterSpacing: 2,
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              message,
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() => codePin = '');
+                },
+                child: const Text(
+                  'RÉESSAYER',
+                  style: TextStyle(
+                    color: EnCheckColors.terreChaude,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
     );
   }
 }

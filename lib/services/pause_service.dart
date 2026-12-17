@@ -71,34 +71,37 @@ class PauseService {
 
   static final SemainePauseTransition _lecteurPausePrevue =
       SemainePauseTransition(
-    actif: semaineVersionneePauseActive,
-    appelRpc: (fonction, params) => _sb.rpc(fonction, params: params),
-    synchroniserFilePointages: () async {
-      if (!ConnectivityService.isOnline) return false;
-      await SyncService.synchroniserPointages();
-      final instantane = await LocalDatabase.instantaneFilePointages(
-        enLigne: ConnectivityService.isOnline,
+        actif: semaineVersionneePauseActive,
+        appelRpc: (fonction, params) => _sb.rpc(fonction, params: params),
+        synchroniserFilePointages: () async {
+          if (!ConnectivityService.isOnline) return false;
+          await SyncService.synchroniserPointages();
+          final instantane = await LocalDatabase.instantaneFilePointages(
+            enLigne: ConnectivityService.isOnline,
+          );
+          return instantane['enLigne'] == true &&
+              instantane['etat'] == 'synchronise' &&
+              instantane['enAttente'] == 0;
+        },
+        capturerFilePointages:
+            () => LocalDatabase.instantaneFilePointages(
+              enLigne: ConnectivityService.isOnline,
+            ),
+        etatReseauPointages: () => ConnectivityService.isOnline,
+        resoudreSalarieJeton: (jeton) async {
+          final profil = await SupabaseService.getProfilJeton(
+            jetonImpose: jeton,
+          );
+          if (profil['ok'] != true || profil['employee'] is! Map) return null;
+          final employee = Map<String, dynamic>.from(profil['employee'] as Map);
+          final id = employee['id']?.toString();
+          if (id == null || id.isEmpty) return null;
+          return IdentiteSalarie(
+            employeeId: id,
+            enterpriseId: employee['enterprise_id']?.toString(),
+          );
+        },
       );
-      return instantane['enLigne'] == true &&
-          instantane['etat'] == 'synchronise' &&
-          instantane['enAttente'] == 0;
-    },
-    capturerFilePointages: () => LocalDatabase.instantaneFilePointages(
-      enLigne: ConnectivityService.isOnline,
-    ),
-    etatReseauPointages: () => ConnectivityService.isOnline,
-    resoudreSalarieJeton: (jeton) async {
-      final profil = await SupabaseService.getProfilJeton(jetonImpose: jeton);
-      if (profil['ok'] != true || profil['employee'] is! Map) return null;
-      final employee = Map<String, dynamic>.from(profil['employee'] as Map);
-      final id = employee['id']?.toString();
-      if (id == null || id.isEmpty) return null;
-      return IdentiteSalarie(
-        employeeId: id,
-        enterpriseId: employee['enterprise_id']?.toString(),
-      );
-    },
-  );
 
   // ── Stockage local (Hive) ────────────────────────────────────────────────
   //   Boîte « état » : 'etat:<employeeId>' → la pause ouverte (ou rien).
@@ -181,7 +184,8 @@ class PauseService {
     if (prevue['trouvee'] == true) {
       prevueMinutes = (prevue['minutes'] as num?)?.toInt();
     }
-    final prevueCacheVerifiee = prevue['systeme'] == 'versionne' &&
+    final prevueCacheVerifiee =
+        prevue['systeme'] == 'versionne' &&
         prevue['etat'] == 'prevue' &&
         prevue['revisions_verifiees'] == true &&
         prevue['file_synchronisee'] == true &&
@@ -350,10 +354,13 @@ class PauseService {
     try {
       final file = await _boiteFile();
       final etats = await _boiteEtat();
-      final cles = file.keys.toList()
-        ..sort((a, b) => (a is int && b is int)
-            ? a.compareTo(b)
-            : a.toString().compareTo(b.toString()));
+      final cles =
+          file.keys.toList()..sort(
+            (a, b) =>
+                (a is int && b is int)
+                    ? a.compareTo(b)
+                    : a.toString().compareTo(b.toString()),
+          );
 
       for (final key in cles) {
         final geste = Map<String, dynamic>.from(file.get(key) as Map);
@@ -382,7 +389,9 @@ class PauseService {
           } else {
             // Refus définitif de la base (employé inactif, heure invalide…) :
             // inutile de réessayer indéfiniment.
-            print('⛔ Pause « ouvrir » refusée définitivement : ${res['erreur']}');
+            print(
+              '⛔ Pause « ouvrir » refusée définitivement : ${res['erreur']}',
+            );
             await file.delete(key);
           }
         } else if (type == 'fermer') {
@@ -394,7 +403,8 @@ class PauseService {
 
           // « aucune pause ouverte » = le geste a déjà été fait (rejeu) :
           // rien d'alarmant, on vide simplement la file (fiche LOT D).
-          final doux = res['ok'] == true ||
+          final doux =
+              res['ok'] == true ||
               res['erreur'] == 'aucune pause ouverte' ||
               res['fermee'] == false;
           if (doux) {
@@ -402,7 +412,9 @@ class PauseService {
           } else if (res['reseau'] == true) {
             return;
           } else {
-            print('⛔ Pause « fermer » refusée définitivement : ${res['erreur']}');
+            print(
+              '⛔ Pause « fermer » refusée définitivement : ${res['erreur']}',
+            );
             await file.delete(key);
           }
         } else {
@@ -432,18 +444,19 @@ class PauseService {
     final jeton = TrustedPunchService.jeton;
     if (jeton != null && jeton.isNotEmpty) {
       try {
-        final res = await _sb.rpc('encheck_ma_pause_ouvrir', params: {
-          'p_jeton': jeton,
-          'p_debut': debut,
-          'p_motif': motif,
-        });
+        final res = await _sb.rpc(
+          'encheck_ma_pause_ouvrir',
+          params: {'p_jeton': jeton, 'p_debut': debut, 'p_motif': motif},
+        );
         return res is Map
             ? Map<String, dynamic>.from(res)
             : {'ok': false, 'erreur': 'reponse_inattendue'};
       } on PostgrestException catch (e) {
         if (e.code == '42501' || e.message.contains('Session employ')) {
-          print('ℹ️ encheck_ma_pause_ouvrir : session expirée — geste gardé '
-              'en file, rejoué à la prochaine identification.');
+          print(
+            'ℹ️ encheck_ma_pause_ouvrir : session expirée — geste gardé '
+            'en file, rejoué à la prochaine identification.',
+          );
           return {
             'ok': false,
             'reseau': true,
@@ -453,8 +466,10 @@ class PauseService {
         }
         if (e.code == 'PGRST202' ||
             e.message.contains('encheck_ma_pause_ouvrir')) {
-          print('ℹ️ encheck_ma_pause_ouvrir absente du serveur — repli sur '
-              'le chemin de transition.');
+          print(
+            'ℹ️ encheck_ma_pause_ouvrir absente du serveur — repli sur '
+            'le chemin de transition.',
+          );
         } else {
           print('❌ encheck_ma_pause_ouvrir : ${e.message} (code ${e.code})');
           return {'ok': false, 'reseau': true, 'erreur': e.toString()};
@@ -464,8 +479,7 @@ class PauseService {
         return {'ok': false, 'reseau': true, 'erreur': e.toString()};
       }
     }
-    return _rpcOuvrirLegacy(
-        employeeId: employeeId, debut: debut, motif: motif);
+    return _rpcOuvrirLegacy(employeeId: employeeId, debut: debut, motif: motif);
   }
 
   /// Repli de TRANSITION — `encheck_pause_ouvrir(p_employee, p_debut,
@@ -477,11 +491,10 @@ class PauseService {
     String? motif,
   }) async {
     try {
-      final res = await _sb.rpc('encheck_pause_ouvrir', params: {
-        'p_employee': employeeId,
-        'p_debut': debut,
-        'p_motif': motif,
-      });
+      final res = await _sb.rpc(
+        'encheck_pause_ouvrir',
+        params: {'p_employee': employeeId, 'p_debut': debut, 'p_motif': motif},
+      );
       return res is Map
           ? Map<String, dynamic>.from(res)
           : {'ok': false, 'erreur': 'reponse_inattendue'};
@@ -508,11 +521,14 @@ class PauseService {
     final jeton = TrustedPunchService.jeton;
     if (jeton != null && jeton.isNotEmpty) {
       try {
-        final res = await _sb.rpc('encheck_ma_pause_fermer', params: {
-          'p_jeton': jeton,
-          'p_fin': fin,
-          if (motifFermeture != null) 'p_motif': motifFermeture,
-        });
+        final res = await _sb.rpc(
+          'encheck_ma_pause_fermer',
+          params: {
+            'p_jeton': jeton,
+            'p_fin': fin,
+            if (motifFermeture != null) 'p_motif': motifFermeture,
+          },
+        );
         return res is Map
             ? Map<String, dynamic>.from(res)
             : {'ok': false, 'erreur': 'reponse_inattendue'};
@@ -522,8 +538,10 @@ class PauseService {
           // le geste reste en file et sera rejoué à la prochaine
           // identification — jamais bloqué, jamais écrit par le chemin
           // ouvert en attendant la révocation.
-          print('ℹ️ encheck_ma_pause_fermer : session expirée — geste '
-              'gardé en file, rejoué à la prochaine identification.');
+          print(
+            'ℹ️ encheck_ma_pause_fermer : session expirée — geste '
+            'gardé en file, rejoué à la prochaine identification.',
+          );
           return {
             'ok': false,
             'reseau': true,
@@ -535,8 +553,10 @@ class PauseService {
             e.message.contains('encheck_ma_pause_fermer')) {
           // Fonction absente (ancien serveur) : on continue au repli de
           // transition ci-dessous.
-          print('ℹ️ encheck_ma_pause_fermer absente du serveur — repli sur '
-              'le chemin de transition.');
+          print(
+            'ℹ️ encheck_ma_pause_fermer absente du serveur — repli sur '
+            'le chemin de transition.',
+          );
         } else {
           print('❌ encheck_ma_pause_fermer : ${e.message} (code ${e.code})');
           return {'ok': false, 'reseau': true, 'erreur': e.toString()};
@@ -546,7 +566,11 @@ class PauseService {
         return {'ok': false, 'reseau': true, 'erreur': e.toString()};
       }
     }
-    return _rpcFermerLegacy(employeeId: employeeId, fin: fin, motifFermeture: motifFermeture);
+    return _rpcFermerLegacy(
+      employeeId: employeeId,
+      fin: fin,
+      motifFermeture: motifFermeture,
+    );
   }
 
   /// Repli de TRANSITION — `encheck_pause_fermer(p_employee, p_fin,
@@ -565,14 +589,16 @@ class PauseService {
     required String fin,
     String? motifFermeture,
   }) async {
-    final avecMotif =
-        motifFermeture != null && await _motifFermetureSupporte();
+    final avecMotif = motifFermeture != null && await _motifFermetureSupporte();
     try {
-      final res = await _sb.rpc('encheck_pause_fermer', params: {
-        'p_employee': employeeId,
-        'p_fin': fin,
-        if (avecMotif) 'p_motif': motifFermeture,
-      });
+      final res = await _sb.rpc(
+        'encheck_pause_fermer',
+        params: {
+          'p_employee': employeeId,
+          'p_fin': fin,
+          if (avecMotif) 'p_motif': motifFermeture,
+        },
+      );
       if (avecMotif) await _memoriserCapMotifFermeture(true);
       return res is Map
           ? Map<String, dynamic>.from(res)
@@ -585,8 +611,10 @@ class PauseService {
           (e.code == 'PGRST202' ||
               e.message.contains('encheck_pause_fermer'))) {
         await _memoriserCapMotifFermeture(false);
-        print('ℹ️ encheck_pause_fermer sans p_motif — ancien serveur, la '
-            'fermeture passe sans le motif.');
+        print(
+          'ℹ️ encheck_pause_fermer sans p_motif — ancien serveur, la '
+          'fermeture passe sans le motif.',
+        );
         return _rpcFermerLegacy(employeeId: employeeId, fin: fin);
       }
       print('❌ encheck_pause_fermer : ${e.message} (code ${e.code})');
@@ -646,16 +674,17 @@ class PauseService {
         'trouvee': false,
       };
     }
-    final jeton = mode == PauseLectureMode.borne
-        ? BorneService.jetonBorne
-        : TrustedPunchService.jeton;
+    final jeton =
+        mode == PauseLectureMode.borne
+            ? BorneService.jetonBorne
+            : TrustedPunchService.jeton;
     if (!semaineVersionneePauseActive) {
       // Compatibilité explicite, pas un repli de la voie session : l'option
       // étant coupée, conserver la lecture historique déjà utilisée par les
       // parcours salarié et borne. Cette date n'est jamais envoyée à lireSession.
-      final jour = HeurePointage.jourDePointage(
-        {'check_time': instantDeConfiance().toIso8601String()},
-      );
+      final jour = HeurePointage.jourDePointage({
+        'check_time': instantDeConfiance().toIso8601String(),
+      });
       return _lecteurPausePrevue.lire(
         jeton: jeton,
         employeeId: employeeId,
@@ -706,8 +735,9 @@ class PauseService {
     final fermesIci = <int>{};
     try {
       final box = await _boiteEtat();
-      final jour = HeurePointage.jourDePointage(
-          {'check_time': instantDeConfiance().toIso8601String()});
+      final jour = HeurePointage.jourDePointage({
+        'check_time': instantDeConfiance().toIso8601String(),
+      });
       for (final key in box.keys.toList()) {
         final k = key.toString();
         if (k.startsWith('etat:')) {
@@ -739,8 +769,10 @@ class PauseService {
       List<dynamic>? rows;
       var formeReduite = true;
       try {
-        final res = await _sb.rpc('encheck_pauses_bandeau',
-            params: {'p_enterprise': enterpriseId});
+        final res = await _sb.rpc(
+          'encheck_pauses_bandeau',
+          params: {'p_enterprise': enterpriseId},
+        );
         rows = res is List ? res : null;
       } on PostgrestException catch (e) {
         if (!(e.code == 'PGRST202' ||
@@ -753,8 +785,10 @@ class PauseService {
       if (rows == null) {
         formeReduite = false;
         try {
-          final res = await _sb.rpc('encheck_pauses_en_cours',
-              params: {'p_enterprise': enterpriseId});
+          final res = await _sb.rpc(
+            'encheck_pauses_en_cours',
+            params: {'p_enterprise': enterpriseId},
+          );
           rows = res is List ? res : null;
         } catch (e) {
           // Fonction absente ou moment sans réseau : le bandeau restera sur
@@ -770,9 +804,10 @@ class PauseService {
         // Reprise déjà tapée sur cette tablette (pas encore rejouée) :
         // on la considère fermée tout de suite.
         if (fermesIci.contains(cle)) continue;
-        final affichage = formeReduite
-            ? (r['affichage']?.toString() ?? '')
-            : ('${r['prenom'] ?? ''} ${r['nom'] ?? ''}').trim();
+        final affichage =
+            formeReduite
+                ? (r['affichage']?.toString() ?? '')
+                : ('${r['prenom'] ?? ''} ${r['nom'] ?? ''}').trim();
         lignes.add({
           // `employee_id` n'est plus exposé par la fonction réduite : il
           // reste présent pour les lignes locales et l'ancienne forme.
@@ -878,12 +913,14 @@ class PauseService {
   /// Forme : `{debut: ISO, fin: ISO?}` — du début le plus ancien au plus
   /// récent.
   static Future<List<Map<String, dynamic>>> pausesDuJour(
-      String employeeId) async {
+    String employeeId,
+  ) async {
     final sortie = <Map<String, dynamic>>[];
     try {
       final box = await _boiteEtat();
-      final jour = HeurePointage.jourDePointage(
-          {'check_time': instantDeConfiance().toIso8601String()});
+      final jour = HeurePointage.jourDePointage({
+        'check_time': instantDeConfiance().toIso8601String(),
+      });
       final brut = box.get('jour:$employeeId:$jour');
       if (brut is List) {
         for (final e in brut.whereType<Map>()) {
@@ -904,7 +941,9 @@ class PauseService {
     } catch (e) {
       print('⚠️ pausesDuJour : $e');
     }
-    sortie.sort((a, b) => (a['debut'] as String).compareTo(b['debut'] as String));
+    sortie.sort(
+      (a, b) => (a['debut'] as String).compareTo(b['debut'] as String),
+    );
     return sortie;
   }
 
@@ -913,7 +952,9 @@ class PauseService {
   //   jour), pour rester disponible hors-ligne. Clé « debut:<employé>:<jour> ».
 
   static Future<void> memoriserDebutService(
-      String employeeId, String isoUtc) async {
+    String employeeId,
+    String isoUtc,
+  ) async {
     try {
       final box = await _boiteEtat();
       final jour = HeurePointage.jourDePointage({'check_time': isoUtc});
@@ -931,8 +972,9 @@ class PauseService {
   static Future<DateTime?> lireDebutService(String employeeId) async {
     try {
       final box = await _boiteEtat();
-      final jour = HeurePointage.jourDePointage(
-          {'check_time': instantDeConfiance().toIso8601String()});
+      final jour = HeurePointage.jourDePointage({
+        'check_time': instantDeConfiance().toIso8601String(),
+      });
       return HeurePointage.instantDe(box.get('debut:$employeeId:$jour'));
     } catch (_) {
       return null;
@@ -969,8 +1011,10 @@ class PauseService {
     required int toleranceMinutes,
   }) {
     if (etat == 'desactive') return rappelMinutes;
-    if (etat != 'prevue' || !trouvee ||
-        prevueMinutes == null || prevueMinutes <= 0) {
+    if (etat != 'prevue' ||
+        !trouvee ||
+        prevueMinutes == null ||
+        prevueMinutes <= 0) {
       return null;
     }
     return prevueMinutes + toleranceMinutes;
@@ -1036,11 +1080,14 @@ class PauseService {
     if (cache != null) return cache;
     if (!ConnectivityService.isOnline) return defaut;
     try {
-      final res = await _sb.rpc('encheck_seuil', params: {
-        'p_enterprise': entrepriseId,
-        'p_cle': cle,
-        'p_defaut': defaut,
-      });
+      final res = await _sb.rpc(
+        'encheck_seuil',
+        params: {
+          'p_enterprise': entrepriseId,
+          'p_cle': cle,
+          'p_defaut': defaut,
+        },
+      );
       final v = res is num ? res : num.tryParse('$res');
       if (v != null) {
         _cacheSeuils[k] = v;
@@ -1095,11 +1142,14 @@ class PauseService {
       return {'ok': false, 'erreur': 'hors_ligne'};
     }
     try {
-      final res = await _sb.rpc('encheck_pauses_mes_pauses', params: {
-        'p_jeton': jeton,
-        if (du != null) 'p_du': _isoDate(du),
-        if (au != null) 'p_au': _isoDate(au),
-      });
+      final res = await _sb.rpc(
+        'encheck_pauses_mes_pauses',
+        params: {
+          'p_jeton': jeton,
+          if (du != null) 'p_du': _isoDate(du),
+          if (au != null) 'p_au': _isoDate(au),
+        },
+      );
       final pauses = <Map<String, dynamic>>[];
       if (res is List) {
         for (final row in res) {
@@ -1178,19 +1228,24 @@ class PauseService {
   /// de pointage courante ('yyyy-MM-dd'). Durée inconnue → la ligne n'est
   /// pas produite (aucun texte figé n'existe sans le chiffre).
   static List<String> lignesAVerifier(
-      List<Map<String, dynamic>> rows, String jourNow) {
+    List<Map<String, dynamic>> rows,
+    String jourNow,
+  ) {
     final lignes = <String>[];
     for (final r in rows) {
       final anomalie = r['anomalie']?.toString();
       final ouverte = r['ouverte'] == true;
       final jour = r['jour']?.toString();
-      final jourNorm = jour == null || jour.isEmpty ? null : jour.substring(0, 10);
+      final jourNorm =
+          jour == null || jour.isEmpty ? null : jour.substring(0, 10);
       final jourCourt = dateCourte(jourNorm);
       if (anomalie == 'depassement' || anomalie == 'trop_longue') {
         final duree = (r['duree_minutes'] as num?)?.toInt();
         if (duree == null) continue;
-        lignes.add('Pause longue (${dureeHM(duree)}) '
-            'le $jourCourt — à vérifier');
+        lignes.add(
+          'Pause longue (${dureeHM(duree)}) '
+          'le $jourCourt — à vérifier',
+        );
       } else if (anomalie == 'sans_reprise' ||
           (ouverte && jourNorm != null && jourNorm.compareTo(jourNow) < 0)) {
         lignes.add('Journée du $jourCourt non terminée — à vérifier');
