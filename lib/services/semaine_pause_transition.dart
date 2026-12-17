@@ -264,9 +264,8 @@ class SemainePauseTransition {
     }
 
     try {
-      final fonction = mode == PauseLectureMode.borne
-          ? rpcModeBorne
-          : rpcModeSalarie;
+      final fonction =
+          mode == PauseLectureMode.borne ? rpcModeBorne : rpcModeSalarie;
       final brut = await appelRpc(fonction, {'p_jeton': jeton});
       if (brut is! Map) return _indisponible('inconnu');
       final reponse = Map<String, dynamic>.from(brut);

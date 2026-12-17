@@ -453,7 +453,8 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     if (etat == null || etat['debut'] == null) return;
     final etatPrevision = _pausePrevue?['etat'];
     final planningDesactive =
-        etatPrevision == 'desactive' || _pausePrevue?['planning_actif'] == false;
+        etatPrevision == 'desactive' ||
+        _pausePrevue?['planning_actif'] == false;
     final rappelAutorise =
         planningDesactive ||
         (etatPrevision == 'prevue' && _pausePrevue?['trouvee'] == true);

@@ -7255,7 +7255,7 @@ class _PointageScreenState extends State<PointageScreen> {
         prevue != null
             ? ' (prévue ${_dureeHM(Duration(minutes: prevue))})'
             : (prevision['etat'] == 'desactive' ||
-                    prevision['planning_actif'] == false)
+                prevision['planning_actif'] == false)
             ? ' (planning désactivé)'
             : prevision['etat'] == 'sans_pause'
             ? ' (aucune pause prévue)'
