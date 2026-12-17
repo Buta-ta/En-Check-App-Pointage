@@ -61,17 +61,15 @@ void main() {
           mode: PauseLectureMode.salarie,
         );
 
-        expect(appels, [
-          (SemainePauseTransition.rpcModeSalarie, {'p_jeton': jeton}),
-          (
-            SemainePauseTransition.rpcAncienne,
-            {
-              'p_employee': employee,
-              'p_enterprise': enterprise,
-              'p_jour': jour,
-            },
-          ),
-        ]);
+        expect(appels, hasLength(2));
+        expect(appels[0].$1, SemainePauseTransition.rpcModeSalarie);
+        expect(appels[0].$2, {'p_jeton': jeton});
+        expect(appels[1].$1, SemainePauseTransition.rpcAncienne);
+        expect(appels[1].$2, {
+          'p_employee': employee,
+          'p_enterprise': enterprise,
+          'p_jour': jour,
+        });
         expect(resultat['mode_lecteur'], 'historique');
         expect(resultat['planning_actif'], isTrue);
         expect(resultat['etat'], 'prevue');
@@ -105,10 +103,8 @@ void main() {
           mode: PauseLectureMode.borne,
         );
 
-        expect(appels.first, (
-          SemainePauseTransition.rpcModeBorne,
-          {'p_jeton': 'jeton-borne-test'},
-        ));
+        expect(appels.first.$1, SemainePauseTransition.rpcModeBorne);
+        expect(appels.first.$2, {'p_jeton': 'jeton-borne-test'});
         expect(appels.last.$1, SemainePauseTransition.rpcAncienne);
         expect(resultat['mode_lecteur'], 'historique');
         expect(resultat['planning_actif'], isFalse);
