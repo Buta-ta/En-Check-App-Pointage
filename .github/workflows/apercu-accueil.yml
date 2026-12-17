@@ -76,17 +76,17 @@ jobs:
             test/semaine_pause_transition_test.dart > /tmp/dart-format.patch
           python3 - <<'PY'
           import base64
-          import gzip
+          import lzma
           from pathlib import Path
 
-          patch = gzip.compress(Path('/tmp/dart-format.patch').read_bytes())
+          patch = lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)
           encoded = base64.b64encode(patch).decode()
-          taille = 30000
+          taille = 3500
           morceaux = [encoded[i:i + taille] for i in range(0, len(encoded), taille)] or ['']
           for index, morceau in enumerate(morceaux, 1):
               print(
                   f'::notice file=.github/workflows/apercu-accueil.yml,line=1,'
-                  f'title=Dart formatter gzip patch {index}/{len(morceaux)}::{morceau}'
+                  f'title=Dart formatter xz patch {index}/{len(morceaux)}::{morceau}'
               )
           PY
 
