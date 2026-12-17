@@ -31,6 +31,21 @@ jobs:
       - name: Télécharger les bibliothèques
         run: flutter pub get
 
+      - name: Vérifier le formatage Dart des fichiers concernés
+        run: |
+          dart format --output=none --set-exit-if-changed \
+            lib/screens/historique_screen.dart \
+            lib/screens/pointage_screen.dart \
+            lib/services/local_database.dart \
+            lib/services/pause_service.dart \
+            lib/services/semaine_pause_transition.dart \
+            lib/services/supabase_service.dart \
+            lib/services/sync_service.dart \
+            test/pauses_zones_test.dart \
+            test/pointages_file_snapshot_test.dart \
+            test/semaine_pause_session_test.dart \
+            test/semaine_pause_transition_test.dart
+
       - name: Analyser les sources Flutter
         run: |
           set +e
