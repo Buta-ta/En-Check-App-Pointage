@@ -100,7 +100,7 @@ class SemainePauseTransition {
     required String? enterpriseId,
     required PauseLectureMode mode,
   }) async {
-    if (!actif) return _indisponible('desactive');
+    if (!actif) return _indisponible('lecteur_desactive');
     final estEnLigne = etatReseauPointages;
     final synchroniser = synchroniserFilePointages;
     final capturer = capturerFilePointages;
@@ -202,6 +202,11 @@ class SemainePauseTransition {
   }) async {
     if (brut is! Map) return _indisponible('inconnu');
     final reponse = Map<String, dynamic>.from(brut);
+    // Une désactivation n'est une réponse métier valide que si le serveur
+    // confirme `ok: true`; `ok: false, etat: desactive` est contradictoire et
+    // ne doit jamais autoriser le rappel générique.
+    if (reponse['ok'] == false) return _indisponible('session');
+    if (reponse['ok'] != true) return _indisponible('inconnu');
     if (reponse['etat'] == 'desactive') {
       // Aucun état personnel n'est exposé; garder distinct le module coupé,
       // même si le serveur n'inclut pas les identifiants dans cette réponse.
@@ -212,8 +217,6 @@ class SemainePauseTransition {
         'trouvee': false,
       };
     }
-    if (reponse['ok'] == false) return _indisponible('session');
-    if (reponse['ok'] != true) return _indisponible('inconnu');
     if (!_identiteReponseValide(
       reponse,
       employeeId: employeeId,
@@ -372,17 +375,39 @@ class SemainePauseTransition {
         '${parametres['type']}:${parametres['id']}';
   }
 
-  /// Shim fail-closed pour les anciens appelants qui fournissaient un jour
-  /// civil/client. Une lecture ne peut plus utiliser cette interface : seule
-  /// [lireSession] peut recevoir l'aiguillage serveur explicite `systeme: ancien`.
+  /// Voie historique explicitement choisie quand le lecteur versionné est
+  /// configuré à l'arrêt. Elle n'est jamais un secours après une réponse
+  /// inconnue/erreur d'une lecture versionnée.
   Future<Map<String, dynamic>> lire({
     required String? jeton,
     required String employeeId,
     required String? enterpriseId,
     required String jour,
     required PauseLectureMode mode,
-  }) async =>
-      _indisponible('desactive');
+  }) async {
+    if (actif) return _indisponible('inconnu');
+    if (!_jourValide(jour) ||
+        employeeId.trim().isEmpty ||
+        enterpriseId == null ||
+        enterpriseId.trim().isEmpty) {
+      return _indisponible('inconnu');
+    }
+    if (mode == PauseLectureMode.salarie) {
+      if (jeton == null || jeton.trim().isEmpty ||
+          !await _verifierTitulaire(
+            jeton: jeton,
+            employeeId: employeeId,
+            enterpriseId: enterpriseId,
+          )) {
+        return _indisponible('session');
+      }
+    }
+    return _lireAncien(
+      employeeId: employeeId,
+      enterpriseId: enterpriseId,
+      jour: jour,
+    );
+  }
 
   Future<Map<String, dynamic>> _lireAncien({
     required String employeeId,

@@ -304,7 +304,7 @@ void main() {
     test('distingue module désactivé, refus de session et panne réseau sans repli',
         () async {
       for (final reponse in [
-        {'ok': false, 'etat': 'desactive'},
+        {'ok': true, 'etat': 'desactive'},
         {'ok': false},
       ]) {
         var ancienAppelee = false;
@@ -322,6 +322,17 @@ void main() {
         );
         expect(ancienAppelee, isFalse);
         expect(resultat['etat'], reponse['etat'] == 'desactive' ? 'desactive' : 'session');
+        expect(
+          PauseService.seuilRappelPause(
+            etat: resultat['etat'] as String?,
+            trouvee: false,
+            prevueMinutes: null,
+            toleranceMinutes: 15,
+          ),
+          reponse['etat'] == 'desactive'
+              ? PauseService.rappelMinutes
+              : isNull,
+        );
       }
       final erreur = creer(rpc: (_, __) async => throw StateError('réseau'));
       expect((await erreur.lireSession(
@@ -330,6 +341,29 @@ void main() {
         enterpriseId: enterprise,
         mode: PauseLectureMode.salarie,
       ))['etat'], 'indisponible');
+    });
+
+    test('une réponse contradictoire ok:false etat:desactive ne désactive pas Planning',
+        () async {
+      final lecteur = creer(
+        rpc: (_, __) async => {'ok': false, 'etat': 'desactive'},
+      );
+      final resultat = await lecteur.lireSession(
+        jeton: token,
+        employeeId: employee,
+        enterpriseId: enterprise,
+        mode: PauseLectureMode.salarie,
+      );
+      expect(resultat['etat'], 'session');
+      expect(
+        PauseService.seuilRappelPause(
+          etat: resultat['etat'] as String?,
+          trouvee: false,
+          prevueMinutes: null,
+          toleranceMinutes: 15,
+        ),
+        isNull,
+      );
     });
 
     test('seul un aiguillage ancien explicite utilise le jour serveur et l’ancienne RPC',

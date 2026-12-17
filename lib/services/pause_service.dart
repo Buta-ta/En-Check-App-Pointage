@@ -638,17 +638,6 @@ class PauseService {
     required String? enterpriseId,
     PauseLectureMode mode = PauseLectureMode.salarie,
   }) async {
-    if (!semaineVersionneePauseActive) {
-      // L'intégration de session reste désactivée. Ne pas appeler directement
-      // l'ancienne RPC avec un jour civil/client; la lecture legacy n'est
-      // permise que par un aiguillage serveur explicite dans lireSession.
-      return {
-        'ok': false,
-        'systeme': 'inconnu',
-        'etat': 'desactive',
-        'trouvee': false,
-      };
-    }
     if (!ConnectivityService.isOnline) {
       return {
         'ok': false,
@@ -660,6 +649,21 @@ class PauseService {
     final jeton = mode == PauseLectureMode.borne
         ? BorneService.jetonBorne
         : TrustedPunchService.jeton;
+    if (!semaineVersionneePauseActive) {
+      // Compatibilité explicite, pas un repli de la voie session : l'option
+      // étant coupée, conserver la lecture historique déjà utilisée par les
+      // parcours salarié et borne. Cette date n'est jamais envoyée à lireSession.
+      final jour = HeurePointage.jourDePointage(
+        {'check_time': instantDeConfiance().toIso8601String()},
+      );
+      return _lecteurPausePrevue.lire(
+        jeton: jeton,
+        employeeId: employeeId,
+        enterpriseId: enterpriseId,
+        jour: jour,
+        mode: mode,
+      );
+    }
     // La RPC session choisit le pointage d'entrée côté serveur. Aucun jour
     // civil ni instant de la tablette n'est transmis pour cette voie.
     return _lecteurPausePrevue.lireSession(
