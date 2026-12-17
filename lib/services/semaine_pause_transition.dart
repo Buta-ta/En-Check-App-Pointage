@@ -330,6 +330,19 @@ class SemainePauseTransition {
     // ne doit jamais autoriser le rappel générique.
     if (reponse['ok'] == false) return _indisponible('session');
     if (reponse['ok'] != true) return _indisponible('inconnu');
+    // L'état métier a priorité sur l'aiguillage. Un serveur peut répondre
+    // `systeme: ancien` avec `etat: inconnu` quand il ne peut pas prouver la
+    // pause d'une session ancienne : cette combinaison ne doit jamais appeler
+    // le lecteur historique, ni déclencher un rappel fondé sur une absence.
+    if (reponse['etat'] == 'inconnu') {
+      return {
+        'ok': true,
+        'systeme': reponse['systeme'] ?? 'inconnu',
+        'etat': 'inconnu',
+        'trouvee': false,
+        if (reponse['raison'] is String) 'raison': reponse['raison'],
+      };
+    }
     if (reponse['etat'] == 'desactive') {
       // Aucun état personnel n'est exposé; garder distinct le module coupé,
       // même si le serveur n'inclut pas les identifiants dans cette réponse.
@@ -364,15 +377,6 @@ class SemainePauseTransition {
       return _indisponible('inconnu');
     }
     final etat = reponse['etat'];
-    if (etat == 'inconnu') {
-      return {
-        'ok': true,
-        'systeme': 'versionne',
-        'etat': 'inconnu',
-        'trouvee': false,
-        if (reponse['raison'] is String) 'raison': reponse['raison'],
-      };
-    }
     if (!['prevue', 'sans_pause', 'repos'].contains(etat)) {
       return _indisponible('inconnu');
     }

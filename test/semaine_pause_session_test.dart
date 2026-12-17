@@ -500,6 +500,58 @@ void main() {
       },
     );
 
+    test(
+      'etat inconnu prévaut sur systeme ancien sans identité et interdit tout repli',
+      () async {
+        final appels = <String>[];
+        final lecteur = creer(
+          rpc: (nom, _) async {
+            appels.add(nom);
+            if (nom == SemainePauseTransition.rpcSessionSalarie) {
+              return {
+                'ok': true,
+                'systeme': 'ancien',
+                'etat': 'inconnu',
+                'raison': 'pause_ancienne_non_historisee',
+              };
+            }
+            if (nom == SemainePauseTransition.rpcAncienne) {
+              return {
+                'trouvee': true,
+                'debut': '12:00',
+                'fin': '12:30',
+                'minutes': 30,
+              };
+            }
+            fail('RPC inattendue: $nom');
+          },
+        );
+
+        final resultat = await lecteur.lireSession(
+          jeton: token,
+          employeeId: employee,
+          enterpriseId: enterprise,
+          mode: PauseLectureMode.salarie,
+        );
+
+        expect(appels, [SemainePauseTransition.rpcSessionSalarie]);
+        expect(resultat['ok'], isTrue);
+        expect(resultat['systeme'], 'ancien');
+        expect(resultat['etat'], 'inconnu');
+        expect(resultat['raison'], 'pause_ancienne_non_historisee');
+        expect(resultat['trouvee'], isFalse);
+        expect(
+          PauseService.seuilRappelPause(
+            etat: resultat['etat'] as String?,
+            trouvee: resultat['trouvee'] == true,
+            prevueMinutes: resultat['minutes'] as int?,
+            toleranceMinutes: 15,
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('sans pause et repos restent des états distincts', () async {
       for (final etat in ['sans_pause', 'repos']) {
         final lecteur = creer(
