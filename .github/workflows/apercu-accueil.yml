@@ -74,6 +74,19 @@ jobs:
             test/pointages_file_snapshot_test.dart \
             test/semaine_pause_session_test.dart \
             test/semaine_pause_transition_test.dart > /tmp/dart-format.patch
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+
+          patch = base64.b64encode(Path('/tmp/dart-format.patch').read_bytes()).decode()
+          taille = 30000
+          morceaux = [patch[i:i + taille] for i in range(0, len(patch), taille)] or ['']
+          for index, morceau in enumerate(morceaux, 1):
+              print(
+                  f'::notice file=.github/workflows/apercu-accueil.yml,line=1,'
+                  f'title=Dart formatter patch {index}/{len(morceaux)}::{morceau}'
+              )
+          PY
 
       - name: Joindre le correctif Dart de diagnostic
         if: always() && steps.dart_format.outcome == 'failure'
