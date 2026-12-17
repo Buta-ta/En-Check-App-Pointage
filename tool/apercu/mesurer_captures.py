@@ -34,7 +34,11 @@ def haut_entete(rgb: np.ndarray, dpr: float) -> int:
     """Repère le bord supérieur de la carte au centre de l'écran."""
     h, w, _ = rgb.shape
     x0, x1 = int(w * 0.42), int(w * 0.58)
-    limite = min(h, int(55 * dpr))
+    # Sur les captures mobiles Chromium, la zone sûre du navigateur s'ajoute
+    # au retrait supérieur de la maquette : le bord de la carte peut commencer
+    # après 55 px logiques. Chercher jusqu'à 120 px évite de prendre le fond de
+    # page comme bord et de mesurer des rectangles blancs au mauvais endroit.
+    limite = min(h, int(120 * dpr))
     bande = rgb[:limite, x0:x1].astype(float)
     # Distance à la couleur de la page, puis premier bord franc durable.
     page = np.median(bande[: max(2, int(3 * dpr))], axis=(0, 1))

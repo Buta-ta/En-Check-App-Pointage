@@ -8,7 +8,8 @@ import 'dart:typed_data';
 
 class SupabaseService {
   static const String supabaseUrl = 'https://cxggndvhwdolbtyezjde.supabase.co';
-  static const String supabaseAnonKey = 'sb_publishable_QqawhPWeRKGvJOGXIopvJQ_gSkSCk0T';
+  static const String supabaseAnonKey =
+      'sb_publishable_QqawhPWeRKGvJOGXIopvJQ_gSkSCk0T';
 
   static SupabaseClient get client => Supabase.instance.client;
 
@@ -125,9 +126,10 @@ class SupabaseService {
         print('Erreur récupération entreprises: $derniereErreur');
         return [];
       }
-      final liste = (brut['entreprises'] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
+      final liste =
+          (brut['entreprises'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
       derniereErreur = null;
       return liste;
     } catch (e) {
@@ -150,15 +152,18 @@ class SupabaseService {
   /// `{ok:false, raison}`. Les erreurs techniques (réseau, SQL, fonction
   /// absente) reviennent en `{ok:false, erreur_technique}` — jamais
   /// transformées en succès ni en liste vide (contrat Admin).
-  static Future<Map<String, dynamic>> getProfilJeton() async {
-    final jeton = TrustedPunchService.jeton;
+  static Future<Map<String, dynamic>> getProfilJeton({
+    String? jetonImpose,
+  }) async {
+    final jeton = jetonImpose ?? TrustedPunchService.jeton;
     if (jeton == null || jeton.isEmpty) {
       return {'ok': false, 'raison': 'jeton_invalide'};
     }
     try {
-      final reponse = await client.rpc('encheck_employe_profil', params: {
-        'p_jeton': jeton,
-      });
+      final reponse = await client.rpc(
+        'encheck_employe_profil',
+        params: {'p_jeton': jeton},
+      );
       final brut = reponse is String ? jsonDecode(reponse) : reponse;
       if (brut is Map) return Map<String, dynamic>.from(brut);
       return {'ok': false, 'erreur_technique': 'Réponse illisible'};
@@ -181,8 +186,9 @@ class SupabaseService {
     try {
       final r = await getProfilJeton();
       if (r['ok'] == true && r['employee'] is Map) {
-        final profil =
-            _normaliserEmployee(Map<String, dynamic>.from(r['employee'] as Map));
+        final profil = _normaliserEmployee(
+          Map<String, dynamic>.from(r['employee'] as Map),
+        );
         // Le jeton ne décrit que SON titulaire : s'il ne correspond pas à
         // l'employé concerné (ex. visage reconnu en mode borne), on n'écrase
         // rien — la fiche du scan reste la référence.
@@ -215,21 +221,25 @@ class SupabaseService {
   // 🔐 VÉRIFIER EMPLOYÉ (PIN)
   // ═══════════════════════════════════════════════════════════
   static Future<Map<String, dynamic>?> verifierEmployee(
-      String enterpriseId,
-      String matricule,
-      String pin,
-      ) async {
+    String enterpriseId,
+    String matricule,
+    String pin,
+  ) async {
     try {
-      final reponse = await client.rpc('encheck_employee_login', params: {
-        'p_enterprise_id': enterpriseId,
-        'p_matricule': matricule,
-        'p_pin': pin,
-        'p_device_id': await TrustedPunchService.deviceId(),
-      });
+      final reponse = await client.rpc(
+        'encheck_employee_login',
+        params: {
+          'p_enterprise_id': enterpriseId,
+          'p_matricule': matricule,
+          'p_pin': pin,
+          'p_device_id': await TrustedPunchService.deviceId(),
+        },
+      );
 
-      final resultat = reponse is String
-          ? jsonDecode(reponse) as Map<String, dynamic>
-          : Map<String, dynamic>.from(reponse as Map);
+      final resultat =
+          reponse is String
+              ? jsonDecode(reponse) as Map<String, dynamic>
+              : Map<String, dynamic>.from(reponse as Map);
 
       if (resultat['ok'] != true) {
         // Mauvais identifiants = parcours normal : ce n'est PAS une panne
@@ -242,8 +252,9 @@ class SupabaseService {
       final empLocal = Map<String, dynamic>.from(resultat['employee'] as Map);
       await LocalDatabase.memoriserVerificateur(empLocal['id'] as String, pin);
       await TrustedPunchService.enregistrerJeton(resultat['jeton'] as String?);
-      final profil =
-          _normaliserEmployee(Map<String, dynamic>.from(resultat['employee'] as Map));
+      final profil = _normaliserEmployee(
+        Map<String, dynamic>.from(resultat['employee'] as Map),
+      );
       // Contrat d'accès : le cache local ne reçoit QUE le profil de la
       // session en cours — jamais tout le personnel de l'entreprise.
       await _mettreEnCacheSession(profil);
@@ -260,21 +271,25 @@ class SupabaseService {
   // 📷 VÉRIFIER EMPLOYÉ (QR CODE)
   // ═══════════════════════════════════════════════════════════
   static Future<Map<String, dynamic>?> verifierEmployeeParQR(
-      String enterpriseId,
-      String qrCode, {
-        String? pin,
-      }) async {
+    String enterpriseId,
+    String qrCode, {
+    String? pin,
+  }) async {
     try {
-      final reponse = await client.rpc('encheck_employee_login_qr', params: {
-        'p_enterprise_id': enterpriseId,
-        'p_code': qrCode,
-        if (pin != null) 'p_pin': pin,
-        'p_device_id': await TrustedPunchService.deviceId(),
-      });
+      final reponse = await client.rpc(
+        'encheck_employee_login_qr',
+        params: {
+          'p_enterprise_id': enterpriseId,
+          'p_code': qrCode,
+          if (pin != null) 'p_pin': pin,
+          'p_device_id': await TrustedPunchService.deviceId(),
+        },
+      );
 
-      final resultat = reponse is String
-          ? jsonDecode(reponse) as Map<String, dynamic>
-          : Map<String, dynamic>.from(reponse as Map);
+      final resultat =
+          reponse is String
+              ? jsonDecode(reponse) as Map<String, dynamic>
+              : Map<String, dynamic>.from(reponse as Map);
 
       if (resultat['ok'] != true) {
         // Mauvais badge = parcours normal : aucune erreur de connexion.
@@ -284,13 +299,21 @@ class SupabaseService {
       }
 
       final empLocal = Map<String, dynamic>.from(resultat['employee'] as Map);
-      await LocalDatabase.memoriserVerificateur(empLocal['id'] as String, qrCode, parQr: true);
+      await LocalDatabase.memoriserVerificateur(
+        empLocal['id'] as String,
+        qrCode,
+        parQr: true,
+      );
       if (pin != null && pin.isNotEmpty) {
-        await LocalDatabase.memoriserVerificateur(empLocal['id'] as String, pin);
+        await LocalDatabase.memoriserVerificateur(
+          empLocal['id'] as String,
+          pin,
+        );
       }
       await TrustedPunchService.enregistrerJeton(resultat['jeton'] as String?);
-      final profil =
-          _normaliserEmployee(Map<String, dynamic>.from(resultat['employee'] as Map));
+      final profil = _normaliserEmployee(
+        Map<String, dynamic>.from(resultat['employee'] as Map),
+      );
       // Contrat d'accès : le cache local ne reçoit QUE le profil de la
       // session en cours — jamais tout le personnel de l'entreprise.
       await _mettreEnCacheSession(profil);
@@ -317,13 +340,13 @@ class SupabaseService {
   }) async {
     try {
       final resultat = await TrustedPunchService.pointer(
-        employeeId:    employeeId,
-        enterpriseId:  enterpriseId,
-        checkType:     checkType,
-        method:        method,
-        clientRef:     clientRef,
+        employeeId: employeeId,
+        enterpriseId: enterpriseId,
+        checkType: checkType,
+        method: method,
+        clientRef: clientRef,
         delaiSecondes: delaiSecondes,
-        ancreUtc:      ancreUtc,
+        ancreUtc: ancreUtc,
       );
       return resultat['ok'] == true;
     } catch (e) {
@@ -346,13 +369,13 @@ class SupabaseService {
   }) async {
     try {
       final resultat = await TrustedPunchService.pointer(
-        employeeId:    employeeId,
-        enterpriseId:  enterpriseId,
-        checkType:     checkType,
-        method:        method,
-        clientRef:     clientRef,
+        employeeId: employeeId,
+        enterpriseId: enterpriseId,
+        checkType: checkType,
+        method: method,
+        clientRef: clientRef,
         delaiSecondes: delaiSecondes,
-        ancreUtc:      ancreUtc,
+        ancreUtc: ancreUtc,
       );
       if (resultat['ok'] == true) return resultat['attendance_id'] as String?;
       return null;
@@ -394,13 +417,13 @@ class SupabaseService {
   /// On ne touche donc PAS à la politique RLS : elle est correcte et protège
   /// les données. On emprunte simplement la porte prévue à cet effet.
   static Future<List<Map<String, dynamic>>> _pointagesViaRpc(
-      String employeeId,
-      int limite,
-      ) async {
-    final reponse = await client.rpc('encheck_pointages_historique', params: {
-      'p_employee_id': employeeId,
-      'p_limite': limite,
-    });
+    String employeeId,
+    int limite,
+  ) async {
+    final reponse = await client.rpc(
+      'encheck_pointages_historique',
+      params: {'p_employee_id': employeeId, 'p_limite': limite},
+    );
 
     // Selon la version du client, une colonne jsonb arrive déjà décodée ou
     // sous forme de texte : on accepte les deux.
@@ -414,9 +437,9 @@ class SupabaseService {
   }
 
   static Future<List<Map<String, dynamic>>> getHistoriquePointages(
-      String employeeId, {
-        int limite = 50,
-      }) async {
+    String employeeId, {
+    int limite = 50,
+  }) async {
     try {
       // Chemin unique : la fonction dédiée, non soumise à la RLS.
       // CONTRAT D'ACCÈS (25/10/2026) : plus de repli en lecture directe sur
@@ -445,7 +468,9 @@ class SupabaseService {
   /// SORTIE. Bloquée par la RLS (voir _pointagesViaRpc), elle renvoyait
   /// toujours `null` : l'application croyait alors n'avoir aucun pointage
   /// et enregistrait une ENTRÉE à chaque passage.
-  static Future<Map<String, dynamic>?> dernierPointage(String employeeId) async {
+  static Future<Map<String, dynamic>?> dernierPointage(
+    String employeeId,
+  ) async {
     // Chemin unique : la fonction dédiée. CONTRAT D'ACCÈS (25/10/2026) —
     // plus de repli en lecture directe sur `attendances`.
     try {
@@ -480,8 +505,10 @@ class SupabaseService {
   /// locale, comme avant.
   static Future<Map<String, dynamic>?> typeSuggere(String employeeId) async {
     try {
-      final reponse = await client
-          .rpc('encheck_type_suggere', params: {'p_employee_id': employeeId});
+      final reponse = await client.rpc(
+        'encheck_type_suggere',
+        params: {'p_employee_id': employeeId},
+      );
 
       final brut = reponse is String ? jsonDecode(reponse) : reponse;
       if (brut is Map) return Map<String, dynamic>.from(brut);
@@ -504,12 +531,15 @@ class SupabaseService {
     String? anomalie,
   }) async {
     try {
-      await client.rpc('encheck_pointage_marquer', params: {
-        'p_attendance_id': attendanceId,
-        'p_origine': origine,
-        'p_raison': raison,
-        'p_anomalie': anomalie,
-      });
+      await client.rpc(
+        'encheck_pointage_marquer',
+        params: {
+          'p_attendance_id': attendanceId,
+          'p_origine': origine,
+          'p_raison': raison,
+          'p_anomalie': anomalie,
+        },
+      );
     } catch (e) {
       print('Marquage du pointage impossible (sans conséquence) : $e');
     }
@@ -529,16 +559,19 @@ class SupabaseService {
     required String nouveauType,
   }) async {
     try {
-      final reponse = await client.rpc('encheck_corriger_type', params: {
-        'p_attendance_id': attendanceId,
-        'p_employee_id': employeeId,
-        'p_nouveau_type': nouveauType,
-        // ⭐ Le jeton de session prouve que l'employé s'est bien identifié
-        //    sur cet appareil il y a peu. Le serveur s'en sert comme
-        //    troisième garde-fou (en plus de l'appartenance du pointage et
-        //    du délai de 30 minutes). S'il manque, la fonction ne bloque pas.
-        'p_jeton': TrustedPunchService.jeton,
-      });
+      final reponse = await client.rpc(
+        'encheck_corriger_type',
+        params: {
+          'p_attendance_id': attendanceId,
+          'p_employee_id': employeeId,
+          'p_nouveau_type': nouveauType,
+          // ⭐ Le jeton de session prouve que l'employé s'est bien identifié
+          //    sur cet appareil il y a peu. Le serveur s'en sert comme
+          //    troisième garde-fou (en plus de l'appartenance du pointage et
+          //    du délai de 30 minutes). S'il manque, la fonction ne bloque pas.
+          'p_jeton': TrustedPunchService.jeton,
+        },
+      );
 
       final brut = reponse is String ? jsonDecode(reponse) : reponse;
       if (brut is Map) return Map<String, dynamic>.from(brut);
@@ -561,16 +594,21 @@ class SupabaseService {
   }) async {
     try {
       final status = adminApprovalRequired ? 'pending' : 'approved';
-      final reponse = await client.rpc('encheck_visage_enroler', params: {
-        'p_jeton': TrustedPunchService.jeton,
-        'p_visage': embedding,
-        'p_photo_url': enrollmentPhotoUrl,
-        'p_statut': status,
-      });
+      final reponse = await client.rpc(
+        'encheck_visage_enroler',
+        params: {
+          'p_jeton': TrustedPunchService.jeton,
+          'p_visage': embedding,
+          'p_photo_url': enrollmentPhotoUrl,
+          'p_statut': status,
+        },
+      );
       if (reponse is Map && reponse['ok'] == true) {
         return Map<String, dynamic>.from(reponse);
       }
-      print('⚠️ Enrôlement refusé par le serveur: ${reponse is Map ? reponse["reason"] : reponse}');
+      print(
+        '⚠️ Enrôlement refusé par le serveur: ${reponse is Map ? reponse["reason"] : reponse}',
+      );
       return null;
     } catch (e) {
       print('❌ Erreur création enrôlement: $e');
@@ -586,23 +624,30 @@ class SupabaseService {
   /// CONTRAT ÉTAPE 3 (26/10/2026) : lecture VISAGE V2, portée 'personne' —
   /// le jeton ne décrit que SON titulaire. En cas de refus : pas de repli sur
   /// l'ancienne RPC (v1) ni sur des lectures directes — jamais.
-  static Future<Map<String, dynamic>?> getEnrolementActif(String employeeId) async {
+  static Future<Map<String, dynamic>?> getEnrolementActif(
+    String employeeId,
+  ) async {
     try {
-      final reponse = await client.rpc('encheck_visage_lister_v2', params: {
-        'p_jeton': TrustedPunchService.jeton,
-        'p_portee': 'personne',
-      });
+      final reponse = await client.rpc(
+        'encheck_visage_lister_v2',
+        params: {'p_jeton': TrustedPunchService.jeton, 'p_portee': 'personne'},
+      );
       if (reponse is Map && reponse['ok'] == true) {
-        final liste = (reponse['enrolements'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .where((e) =>
-        e['employee_id'] == employeeId &&
-            e['is_active'] == true &&
-            e['status'] == 'approved')
-            .toList();
+        final liste =
+            (reponse['enrolements'] as List? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .where(
+                  (e) =>
+                      e['employee_id'] == employeeId &&
+                      e['is_active'] == true &&
+                      e['status'] == 'approved',
+                )
+                .toList();
         return liste.isEmpty ? null : liste.first;
       }
-      print('⚠️ Enrôlement refusé par le serveur: ${reponse is Map ? reponse["raison"] ?? reponse["reason"] : reponse}');
+      print(
+        '⚠️ Enrôlement refusé par le serveur: ${reponse is Map ? reponse["raison"] ?? reponse["reason"] : reponse}',
+      );
       return null;
     } catch (e) {
       print('❌ Erreur récupération enrôlement actif: $e');
@@ -617,22 +662,34 @@ class SupabaseService {
   ///
   /// CONTRAT ÉTAPE 3 : visage V2, portée 'personne' (statuts propres du
   /// titulaire visibles). Refus → pas de repli sur la v1.
-  static Future<Map<String, dynamic>?> getStatutEnrolement(String employeeId) async {
+  static Future<Map<String, dynamic>?> getStatutEnrolement(
+    String employeeId,
+  ) async {
     try {
-      final reponse = await client.rpc('encheck_visage_lister_v2', params: {
-        'p_jeton': TrustedPunchService.jeton,
-        'p_portee': 'personne',
-      });
+      final reponse = await client.rpc(
+        'encheck_visage_lister_v2',
+        params: {'p_jeton': TrustedPunchService.jeton, 'p_portee': 'personne'},
+      );
       if (reponse is Map && reponse['ok'] == true) {
-        final liste = (reponse['enrolements'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .where((e) => e['employee_id'] == employeeId && e['is_active'] == true)
-            .toList();
+        final liste =
+            (reponse['enrolements'] as List? ?? [])
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .where(
+                  (e) =>
+                      e['employee_id'] == employeeId && e['is_active'] == true,
+                )
+                .toList();
         if (liste.isEmpty) return null;
         final e = liste.first;
-        return {'id': e['id'], 'status': e['status'], 'created_at': e['created_at']};
+        return {
+          'id': e['id'],
+          'status': e['status'],
+          'created_at': e['created_at'],
+        };
       }
-      print('⚠️ Statut enrôlement refusé par le serveur: ${reponse is Map ? reponse["raison"] ?? reponse["reason"] : reponse}');
+      print(
+        '⚠️ Statut enrôlement refusé par le serveur: ${reponse is Map ? reponse["raison"] ?? reponse["reason"] : reponse}',
+      );
       return null;
     } catch (e) {
       print('❌ Erreur statut enrôlement: $e');
@@ -643,12 +700,17 @@ class SupabaseService {
   // ═══════════════════════════════════════════════════════════
   // ⚙️ RECONNAISSANCE FACIALE — CONFIGURATION
   // ═══════════════════════════════════════════════════════════
-  static Future<Map<String, dynamic>> getConfigRecoFaciale(String enterpriseId) async {
+  static Future<Map<String, dynamic>> getConfigRecoFaciale(
+    String enterpriseId,
+  ) async {
     try {
-      final reponse = await client.rpc('encheck_config_visage', params: {
-        'p_jeton': TrustedPunchService.jeton,
-      });
-      if (reponse is Map && reponse['ok'] == true && reponse['config'] != null) {
+      final reponse = await client.rpc(
+        'encheck_config_visage',
+        params: {'p_jeton': TrustedPunchService.jeton},
+      );
+      if (reponse is Map &&
+          reponse['ok'] == true &&
+          reponse['config'] != null) {
         return Map<String, dynamic>.from(reponse['config'] as Map);
       }
       return {
@@ -700,7 +762,8 @@ class SupabaseService {
     try {
       // Garantir un JPEG brut : le codec serveur refuse les autres formats.
       List<int> jpeg = photoBytes;
-      final estDejaJpeg = photoBytes.length > 2 &&
+      final estDejaJpeg =
+          photoBytes.length > 2 &&
           photoBytes[0] == 0xFF &&
           photoBytes[1] == 0xD8;
       if (!estDejaJpeg) {
@@ -710,7 +773,8 @@ class SupabaseService {
         }
       }
       if (jpeg.length > 2 * 1024 * 1024) {
-        derniereErreur = 'Photo trop lourde (max 2 Mo) — rapprochez-vous '
+        derniereErreur =
+            'Photo trop lourde (max 2 Mo) — rapprochez-vous '
             'moins près ou réduisez la résolution.';
         return null;
       }
@@ -740,9 +804,10 @@ class SupabaseService {
   /// 💬 Message honnête selon le code HTTP du service photos.
   /// En 503 : l'envoi n'est PAS confirmé — ne jamais affirmer l'enregistrement.
   static String messageErreurPhoto(int? status, dynamic brut) {
-    final detail = brut is Map
-        ? (brut['message'] ?? brut['error'] ?? brut['raison'])
-        : null;
+    final detail =
+        brut is Map
+            ? (brut['message'] ?? brut['error'] ?? brut['raison'])
+            : null;
     switch (status) {
       case 400:
         return "Photo refusée (format ou image invalide)"
@@ -760,7 +825,6 @@ class SupabaseService {
             "${detail != null ? ' — $detail' : ''}.";
     }
   }
-
 
   /// 🔎 URL signée (300 s) d'une photo d'enrôlement appartenant au TITULAIRE
   /// du jeton (action 'read', jeton personnel). L'URL est un porteur :
@@ -801,13 +865,16 @@ class SupabaseService {
     String? deviceId,
   }) async {
     try {
-      await client.rpc('encheck_visage_journaliser', params: {
-        'p_jeton': TrustedPunchService.jeton,
-        'p_score': score,
-        'p_matched': matched,
-        'p_liveness_passe': livenessPassee,
-        'p_device_id': deviceId,
-      });
+      await client.rpc(
+        'encheck_visage_journaliser',
+        params: {
+          'p_jeton': TrustedPunchService.jeton,
+          'p_score': score,
+          'p_matched': matched,
+          'p_liveness_passe': livenessPassee,
+          'p_device_id': deviceId,
+        },
+      );
     } catch (e) {
       print('⚠️ Erreur log tentative faciale: $e');
     }
