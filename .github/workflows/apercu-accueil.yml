@@ -74,20 +74,43 @@ jobs:
             test/pointages_file_snapshot_test.dart \
             test/semaine_pause_session_test.dart \
             test/semaine_pause_transition_test.dart > /tmp/dart-format.patch
+      - name: Publier le correctif de formatage (segment 1)
+        if: failure() && steps.dart_format.outcome == 'failure'
+        run: |
           python3 - <<'PY'
           import base64
           import lzma
           from pathlib import Path
+          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
+          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
+          for index, chunk in enumerate(chunks[:10], 1):
+              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
+          PY
 
-          patch = lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)
-          encoded = base64.b64encode(patch).decode()
-          taille = 3500
-          morceaux = [encoded[i:i + taille] for i in range(0, len(encoded), taille)] or ['']
-          for index, morceau in enumerate(morceaux, 1):
-              print(
-                  f'::notice file=.github/workflows/apercu-accueil.yml,line=1,'
-                  f'title=Dart formatter xz patch {index}/{len(morceaux)}::{morceau}'
-              )
+      - name: Publier le correctif de formatage (segment 2)
+        if: failure() && steps.dart_format.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          import base64
+          import lzma
+          from pathlib import Path
+          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
+          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
+          for index, chunk in enumerate(chunks[10:20], 11):
+              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
+          PY
+
+      - name: Publier le correctif de formatage (segment 3)
+        if: failure() && steps.dart_format.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          import base64
+          import lzma
+          from pathlib import Path
+          encoded = base64.b64encode(lzma.compress(Path('/tmp/dart-format.patch').read_bytes(), preset=9)).decode()
+          chunks = [encoded[i:i + 3500] for i in range(0, len(encoded), 3500)] or ['']
+          for index, chunk in enumerate(chunks[20:30], 21):
+              print(f'::notice file=.github/workflows/apercu-accueil.yml,line=1,title=Dart formatter xz patch {index}/{len(chunks)}::{chunk}')
           PY
 
       - name: Joindre le correctif Dart de diagnostic
